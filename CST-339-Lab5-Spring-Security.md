@@ -55,7 +55,7 @@ Spring Security does not replace your service layer. Controllers still call serv
 Students must keep these terms distinct:
 
 - **Authentication** answers: Who are you? Form login, `UserDetailsService`, password encoding, and sessions belong here.
-- **Authorization** answers: What may you do? `permitAll`, `authenticated`, and `hasRole("ADMIN")` belong here.
+- **Authorization** answers: What may you do? `permitAll`, `authenticated`, and `hasAuthority("ADMIN")` belong here.
 
 Lab 4 performed credential lookup inside a controller. That is not authentication in the Spring Security sense. Lab 5 moves authentication into the security filter chain so every request can be checked consistently.
 
@@ -88,10 +88,12 @@ Complete each branch in order. Each branch should contain one coherent feature a
 
 Add Spring Security to the classpath and configure a filter chain that permits every request. The goal is to prove that the dependency can be introduced without changing Lab 4 behavior.
 
+**Important note — default Spring Security behavior:** As soon as `spring-boot-starter-security` is on the classpath, Spring Security steps in automatically. If you start the application *before* an open `SecurityFilterChain` is in place—or if that chain is missing or incorrect—Spring Security presents its own default login UI and expects a default user with a **generated password** printed in the console at startup. That is not the Lab 4 Thymeleaf login page, and it is not the end state of this branch. The open `permitAll` filter chain exists specifically so Lab 4 routes and the existing Thymeleaf login remain usable. After Branch 1 is correctly completed, you should again use your Lab 4 login page—not Spring’s default login screen or the generated password.
+
 ### Learning Expectations
 
 - What `spring-boot-starter-security` adds to a Spring Boot application.
-- Why an unconfigured or default security setup can unexpectedly lock the application.
+- Why an unconfigured or default security setup can unexpectedly lock the application and show Spring’s default login UI with a generated password.
 - Why the first security change should be deliberate and minimal.
 
 ### Required Work
@@ -107,7 +109,8 @@ Add Spring Security to the classpath and configure a filter chain that permits e
 ### Checkpoint
 
 - The application starts successfully.
-- Lab 4 registration, manual login, change-password, and administration still work.
+- Spring’s default login page and generated console password are **not** required for normal use.
+- Lab 4 registration, manual login, change-password, and administration still work through the Thymeleaf pages.
 - Existing JSON endpoints continue to work.
 - Students can explain that Spring Security is present but not yet enforcing authentication.
 
@@ -129,9 +132,10 @@ Teach Spring Security how to load application users from PostgreSQL. Do not repl
 ### Required Work
 
 - Implement a `UserDetailsService` bean that loads users through `UserRepository.findByUsername(...)`.
-- Map `USER` / `ADMIN` into authorities with the `ROLE_` prefix when needed.
+- Keep database role values as Lab 4 defined them: `USER` and `ADMIN`.
+- When building `UserDetails`, grant the authority using the stored role value exactly (for example, stored `ADMIN` becomes authority `ADMIN`). Do **not** prepend `ROLE_`. Later authorization will use `hasAuthority("ADMIN")`, which matches the Lab 4 values directly.
 - Map the entity `enabled` flag so disabled accounts cannot authenticate later.
-- Add focused unit tests for role-prefix mapping and disabled-user mapping.
+- Add focused unit tests for authority mapping (`USER` / `ADMIN`) and disabled-user mapping.
 - Do not remove the Lab 4 login controller yet.
 - Do not configure form login yet.
 - Do not introduce BCrypt yet.
@@ -140,7 +144,7 @@ Teach Spring Security how to load application users from PostgreSQL. Do not repl
 
 - The `UserDetailsService` loads a real PostgreSQL user by username.
 - A missing username results in `UsernameNotFoundException`.
-- Role mapping produces authorities such as `ROLE_USER` or `ROLE_ADMIN`.
+- Role mapping produces authorities `USER` or `ADMIN` with no `ROLE_` prefix.
 - Disabled users are represented as disabled `UserDetails`.
 - The Lab 4 browser login workflow still uses the old controller.
 
@@ -168,7 +172,7 @@ Keep the Lab 4 Thymeleaf login page and Bootstrap styling. Do **not** use Spring
 - Remove the Lab 4 hand-rolled POST login logic that compared passwords in application code. Spring Security’s filter now performs authentication using the Branch 2 `UserDetailsService`.
 - Display login errors through the existing page (for example `/login?error` handled in the template), not through Spring’s default error page.
 - Configure a temporary `PasswordEncoder` such as `NoOpPasswordEncoder` so existing plain-text Lab 4 passwords continue to work.
-- Do not add `hasRole("ADMIN")` yet; leave authorization tightening for Branch 4 and Branch 5.
+- Do not add `hasAuthority("ADMIN")` yet; leave authorization tightening for Branch 4 and Branch 5.
 - Do not introduce BCrypt yet.
 
 ### Checkpoint
@@ -218,13 +222,14 @@ Protect user administration so only users with the `ADMIN` role can access it.
 ### Learning Expectations
 
 - Authentication versus authorization.
-- How `hasRole("ADMIN")` relates to `ROLE_ADMIN` authorities.
+- How `hasAuthority("ADMIN")` matches the `ADMIN` value stored in Lab 4 and granted on `UserDetails`.
+- Why this lab uses `hasAuthority` rather than `hasRole` (so no `ROLE_` prefix is required).
 - Why hiding a navbar link is not authorization.
 
 ### Required Work
 
-- Restrict `/admin/**` with `hasRole("ADMIN")`.
-- Confirm authority mapping from Branch 2 produces the correct admin authority.
+- Restrict `/admin/**` with `hasAuthority("ADMIN")`.
+- Confirm authority mapping from Branch 2 grants `ADMIN` exactly as stored in PostgreSQL.
 - Keep ordinary authenticated `USER` accounts able to use non-admin authenticated features.
 - Do not introduce BCrypt yet.
 - Do not yet focus on API authorization; that is Branch 12.
@@ -254,7 +259,7 @@ Complete the session lifecycle in the browser UI.
 - Configure logout (logout URL and logout success URL).
 - Update the shared navigation bar so authenticated users see Logout and anonymous users see Login and Register.
 - Add the Thymeleaf Spring Security dialect dependency/configuration if `sec:authorize` is used.
-- Optionally show User Administration only to administrators.
+- Optionally show User Administration only to administrators (for example `sec:authorize="hasAuthority('ADMIN')"`).
 - Do not introduce BCrypt yet.
 
 ### Checkpoint
@@ -531,7 +536,7 @@ Students should be able to explain:
 Students should be able to explain:
 
 1. The difference between authentication and authorization.
-2. The meaning of `permitAll`, `authenticated`, and `hasRole("ADMIN")`.
+2. The meaning of `permitAll`, `authenticated`, and `hasAuthority("ADMIN")`.
 3. Why removing a link from a navbar is not authorization.
 4. Why `/admin/**` must be protected by the filter chain.
 5. Why REST endpoints need their own authorization rules.
@@ -541,9 +546,10 @@ Students should be able to explain:
 Students should be able to explain:
 
 1. The relationship between the `User` entity and Spring Security `UserDetails`.
-2. Why authorities commonly use the `ROLE_` prefix.
-3. How the `enabled` flag integrates with authentication.
-4. Why this lab uses the database rather than an in-memory user list.
+2. Why this lab grants authorities as `USER` / `ADMIN` exactly as stored in the database.
+3. Why `hasAuthority("ADMIN")` is used instead of `hasRole("ADMIN")`, avoiding the `ROLE_` prefix convention.
+4. How the `enabled` flag integrates with authentication.
+5. Why this lab uses the database rather than an in-memory user list.
 
 ### Password Encoding
 
@@ -577,7 +583,7 @@ Students should understand that:
 Students should be prepared to diagnose:
 
 1. Login failures caused by introducing BCrypt before migrating existing passwords.
-2. `403` errors caused by missing `ROLE_` authority mapping.
+2. `403` errors caused by using `hasRole("ADMIN")` while authorities are granted as `ADMIN` (use `hasAuthority("ADMIN")` instead).
 3. Navbar `sec:authorize` expressions that do nothing because the Security dialect is missing.
 4. Change-password bugs that update the wrong database row.
 5. A secure browser UI with wide-open mutating API endpoints.
