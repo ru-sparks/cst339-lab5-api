@@ -28,7 +28,9 @@ This lab introduces Spring Security as the application’s authentication and au
 - Update passwords for the authenticated user only.
 - Encode passwords with BCrypt and update seed data accordingly.
 - Prevent self-registration as `ADMIN`.
-- Protect mutating REST API operations and prove security rules with tests.
+- Protect the REST API so `USER` can only GET, `ADMIN` can GET/POST/PUT/DELETE, and Swagger requires an authenticated user.
+
+
 
 ### Prerequisites
 
@@ -39,16 +41,42 @@ This lab introduces Spring Security as the application’s authentication and au
 - Use the existing feature-branch and pull-request workflow.
 - Add your instructor as a GitHub repository collaborator before Branch 1 so the instructor can grade by pull-request history.
 
+
+
 ### Architectural Scope
 
 After finishing this lab, the application still supports two presentation styles, now protected by one security configuration:
 
-| Application Area | Presentation Style | Security Responsibility |
-| --- | --- | --- |
-| Album and reporting features | REST controllers returning JSON | Authenticate mutating API calls; document GET policy |
-| User registration and administration | Spring MVC + Thymeleaf | Form login, sessions, roles, password change |
+
+| Application Area                     | Presentation Style              | Security Responsibility                      |
+| ------------------------------------ | ------------------------------- | -------------------------------------------- |
+| Album and reporting features         | REST controllers returning JSON | Role-based HTTP method rules on `/api/**`    |
+| User registration and administration | Spring MVC + Thymeleaf          | Form login, sessions, roles, password change |
+| API docs                             | Swagger UI / OpenAPI            | Require an authenticated user                |
+
 
 Spring Security does not replace your service layer. Controllers still call services. Services still use repositories. Security decides whether a request is allowed to reach those controllers.
+
+### Role Authorization Policy
+
+Lab 4 stores roles as `USER` and `ADMIN`. Lab 5 grants those values as authorities with `hasAuthority(...)` (no `ROLE_` prefix). The finished application uses this matrix:
+
+
+| Authority | `/api/**` GET | `/api/**` POST, PUT, DELETE | Swagger UI / OpenAPI | Thymeleaf `/admin/**` |
+| --------- | ------------- | --------------------------- | -------------------- | --------------------- |
+| Anonymous | Denied        | Denied                      | Denied               | Denied                |
+| `USER`    | Allowed       | Denied                      | Allowed              | Denied                |
+| `ADMIN`   | Allowed       | Allowed                     | Allowed              | Allowed               |
+
+
+Notes for students and graders:
+
+- A `USER` may open Swagger and try requests, but write operations (`POST`, `PUT`, `DELETE`) must fail with 403.
+- An `ADMIN` may use Swagger for both read and write operations.
+- Self-registered accounts remain `USER` and therefore cannot mutate API data or open user administration.
+- This full API/Swagger matrix is completed in Branch 12. Earlier branches must not jump ahead to it.
+
+
 
 ### Authentication versus Authorization
 
@@ -84,6 +112,8 @@ Complete each branch in order. Each branch should contain one coherent feature a
 
 ---
 
+
+
 ## Branch 1: Add Spring Security with an Open Filter Chain
 
 Add Spring Security to the classpath and configure a filter chain that permits every request. The goal is to prove that the dependency can be introduced without changing Lab 4 behavior.
@@ -96,6 +126,8 @@ Add Spring Security to the classpath and configure a filter chain that permits e
 - Why an unconfigured or default security setup can unexpectedly lock the application and show Spring’s default login UI with a generated password.
 - Why the first security change should be deliberate and minimal.
 
+
+
 ### Required Work
 
 - Add the `spring-boot-starter-security` dependency.
@@ -105,6 +137,8 @@ Add Spring Security to the classpath and configure a filter chain that permits e
 - Do not create a `UserDetailsService` yet.
 - Do not add BCrypt yet.
 - Leave the Lab 4 login controller and manual credential check in place.
+
+
 
 ### Checkpoint
 
@@ -118,9 +152,13 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 2: Create a Database-Backed UserDetailsService
 
 Teach Spring Security how to load application users from PostgreSQL. Do not replace the Lab 4 login form in this branch.
+
+**Important note — the bean is registered, not called by the browser login yet:** After this branch, Spring Security has a `UserDetailsService` bean in the application context (you may see startup logs mentioning that the `AuthenticationManager` is configured with it). That does **not** mean `loadUserByUsername(...)` runs when a student uses the Lab 4 Thymeleaf login page. Requests are still `permitAll`, and `LoginController` still compares passwords itself. Prove the mapping with unit tests in this branch. Spring Security will call `UserDetailsService` at runtime starting in **Branch 3**, when `formLogin` owns the `/login` POST.
 
 ### Learning Expectations
 
@@ -128,6 +166,9 @@ Teach Spring Security how to load application users from PostgreSQL. Do not repl
 - How application roles become granted authorities.
 - Why `enabled` must be mapped into Spring Security’s account status.
 - Why this lab uses the existing database rather than an in-memory user store.
+- Why registering a `UserDetailsService` bean is not the same as Spring Security authenticating browser logins yet.
+
+
 
 ### Required Work
 
@@ -140,17 +181,21 @@ Teach Spring Security how to load application users from PostgreSQL. Do not repl
 - Do not configure form login yet.
 - Do not introduce BCrypt yet.
 
+
+
 ### Checkpoint
 
-- The `UserDetailsService` loads a real PostgreSQL user by username.
+- Unit tests show the `UserDetailsService` can load a PostgreSQL-backed user by username (or map a repository result correctly).
 - A missing username results in `UsernameNotFoundException`.
 - Role mapping produces authorities `USER` or `ADMIN` with no `ROLE_` prefix.
 - Disabled users are represented as disabled `UserDetails`.
-- The Lab 4 browser login workflow still uses the old controller.
+- The Lab 4 browser login workflow still uses the old controller and does **not** require `UserDetailsService` to run for a successful page login.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
+
+
 
 ## Branch 3: Wire the Thymeleaf Login Page into Spring Security
 
@@ -164,6 +209,8 @@ Keep the Lab 4 Thymeleaf login page and Bootstrap styling. Do **not** use Spring
 - Why the Lab 4 controller’s manual password comparison must be removed, while the GET that renders `login.html` remains.
 - Why password encoding remains temporary in this branch.
 
+
+
 ### Required Work
 
 - Configure `formLogin` with `.loginPage("/login")` so Spring Security uses your Thymeleaf page, not the framework default.
@@ -174,6 +221,8 @@ Keep the Lab 4 Thymeleaf login page and Bootstrap styling. Do **not** use Spring
 - Configure a temporary `PasswordEncoder` such as `NoOpPasswordEncoder` so existing plain-text Lab 4 passwords continue to work.
 - Do not add `hasAuthority("ADMIN")` yet; leave authorization tightening for Branch 4 and Branch 5.
 - Do not introduce BCrypt yet.
+
+
 
 ### Checkpoint
 
@@ -187,6 +236,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 4: Protect Authenticated Pages
 
 Configure which routes are public and which require an authenticated session.
@@ -197,12 +248,17 @@ Configure which routes are public and which require an authenticated session.
 - The difference between “the page exists” and “the page is reachable anonymously.”
 - Why public assets and login/register endpoints must remain reachable.
 
+
+
 ### Required Work
 
-- Permit public routes needed by the application, such as `/`, `/login`, `/register`, error pages, static assets, and Swagger/OpenAPI paths if used in the course.
+- Permit public routes needed by the application, such as `/`, `/login`, `/register`, error pages, and static assets.
+- Leave final API and Swagger authorization for Branch 12. In this branch it is acceptable for `/api/**` and Swagger/OpenAPI paths to remain reachable so earlier security lessons stay focused on page authentication.
 - Require authentication for all other requests (`anyRequest().authenticated()`).
-- Keep `/admin/**` reachable by any authenticated user for this branch only, or leave a temporary rule that will be tightened in Branch 5—but do not implement final admin-only enforcement yet if it would combine two lessons. Preferred approach: authenticated users may still open admin pages until Branch 5.
+- Keep `/admin/**` reachable by any authenticated user in this branch; Branch 5 tightens it to `ADMIN` only.
 - Verify anonymous users are redirected to login when requesting a protected page.
+
+
 
 ### Checkpoint
 
@@ -215,6 +271,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 5: Enforce Administrator Authorization
 
 Protect user administration so only users with the `ADMIN` role can access it.
@@ -226,6 +284,8 @@ Protect user administration so only users with the `ADMIN` role can access it.
 - Why this lab uses `hasAuthority` rather than `hasRole` (so no `ROLE_` prefix is required).
 - Why hiding a navbar link is not authorization.
 
+
+
 ### Required Work
 
 - Restrict `/admin/**` with `hasAuthority("ADMIN")`.
@@ -233,6 +293,8 @@ Protect user administration so only users with the `ADMIN` role can access it.
 - Keep ordinary authenticated `USER` accounts able to use non-admin authenticated features.
 - Do not introduce BCrypt yet.
 - Do not yet focus on API authorization; that is Branch 12.
+
+
 
 ### Checkpoint
 
@@ -244,6 +306,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 6: Configure Logout and Auth-Aware Navigation
 
 Complete the session lifecycle in the browser UI.
@@ -254,6 +318,8 @@ Complete the session lifecycle in the browser UI.
 - How Thymeleaf can adapt navigation based on authentication state.
 - Why the Security dialect is required for `sec:authorize` expressions.
 
+
+
 ### Required Work
 
 - Configure logout (logout URL and logout success URL).
@@ -261,6 +327,8 @@ Complete the session lifecycle in the browser UI.
 - Add the Thymeleaf Spring Security dialect dependency/configuration if `sec:authorize` is used.
 - Optionally show User Administration only to administrators (for example `sec:authorize="hasAuthority('ADMIN')"`).
 - Do not introduce BCrypt yet.
+
+
 
 ### Checkpoint
 
@@ -273,6 +341,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 7: Forced Password Change After Login
 
 Use an authentication success handler to honor `passwordChangeRequired` from the database.
@@ -283,6 +353,8 @@ Use an authentication success handler to honor `passwordChangeRequired` from the
 - Why password-change enforcement belongs in the security flow, not only in a cooperative redirect.
 - How Lab 4’s temporary redirect becomes a real post-authentication rule.
 
+
+
 ### Required Work
 
 - Implement an `AuthenticationSuccessHandler` (or equivalent success handling) that:
@@ -290,6 +362,8 @@ Use an authentication success handler to honor `passwordChangeRequired` from the
   - Sends other users to a sensible default such as `/`.
 - Keep the change-password page and service available for the next branch’s Principal-based update if not already complete.
 - Do not introduce BCrypt yet.
+
+
 
 ### Checkpoint
 
@@ -301,6 +375,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 8: Secure Change Password for the Authenticated User
 
 Ensure password changes update the signed-in user, not an arbitrary or “first” database row.
@@ -311,6 +387,8 @@ Ensure password changes update the signed-in user, not an arbitrary or “first�
 - Why Lab 4-style “find first user” password updates are unacceptable.
 - Why `/change-password` must require authentication.
 
+
+
 ### Required Work
 
 - Require authentication for `/change-password`.
@@ -319,6 +397,8 @@ Ensure password changes update the signed-in user, not an arbitrary or “first�
 - Clear `passwordChangeRequired` after a successful change.
 - Redirect to login with a success message after password change, or follow the course-standard post-change flow.
 - Do not introduce BCrypt yet; store the new password in the temporary plain-text form so Branches 3–8 remain testable against existing data conventions.
+
+
 
 ### Checkpoint
 
@@ -331,6 +411,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 9: Introduce BCrypt Password Encoding
 
 Replace temporary plain-text password handling for newly written passwords.
@@ -341,6 +423,8 @@ Replace temporary plain-text password handling for newly written passwords.
 - How `PasswordEncoder` participates in authentication and password updates.
 - Why encoding on write and matching on authentication must use the same encoder.
 
+
+
 ### Required Work
 
 - Replace `NoOpPasswordEncoder` with `BCryptPasswordEncoder`.
@@ -348,6 +432,8 @@ Replace temporary plain-text password handling for newly written passwords.
 - Encode passwords when changing passwords.
 - Do not quietly break all existing plain-text users without a plan; document that existing plain-text rows will be repaired in Branch 10, or provide a controlled migration path approved by the instructor.
 - Update service tests to expect encoded passwords where appropriate.
+
+
 
 ### Checkpoint
 
@@ -360,6 +446,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 10: Update Seed Data and Complete Encoding Migration
 
 Finish the password-encoding story for the known administrator and any required seed users.
@@ -370,6 +458,8 @@ Finish the password-encoding story for the known administrator and any required 
 - Why SQL scripts belong with the source tree.
 - Why plain-text credentials must not remain in committed seed data after encoding is required.
 
+
+
 ### Required Work
 
 - Update `users.sql` (or the course-standard seed script) so the administrator password is a BCrypt hash of a documented password.
@@ -377,6 +467,8 @@ Finish the password-encoding story for the known administrator and any required 
 - Remove remaining temporary NoOp usage.
 - Update README with the documented demo credentials for local development. Do not commit real personal or production secrets.
 - Verify disabled-user and role behavior still work with hashed passwords.
+
+
 
 ### Checkpoint
 
@@ -389,6 +481,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
+
+
 ## Branch 11: Harden Self-Registration
 
 Close privilege-escalation gaps in the registration workflow.
@@ -399,6 +493,8 @@ Close privilege-escalation gaps in the registration workflow.
 - Why client-side controls and hidden fields are not security controls.
 - Difference between assigning a default role and accepting a requested role from the browser.
 
+
+
 ### Required Work
 
 - Ensure self-registration always assigns `USER`.
@@ -406,6 +502,8 @@ Close privilege-escalation gaps in the registration workflow.
 - Reject or ignore manipulated requests that attempt to register as `ADMIN`.
 - Keep username uniqueness and password confirmation validation in place.
 - Newly registered users should still receive encoded passwords from Branch 9.
+
+
 
 ### Checkpoint
 
@@ -418,36 +516,51 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ---
 
-## Branch 12: Protect Mutating APIs and Add Security Tests
 
-Extend authorization to the REST API and prove the security rules with automated tests.
+
+## Branch 12: Protect APIs, Swagger, and Add Security Tests
+
+Apply the Role Authorization Policy to the REST API and Swagger, then prove the rules with automated tests.
 
 ### Learning Expectations
 
 - Why a secured browser UI does not automatically secure JSON endpoints.
-- How to choose a GET policy for APIs in a teaching application.
+- How HTTP methods map to read versus write authorization.
+- Why Swagger must require authentication, while write try-outs still fail for `USER`.
 - How MockMvc and `@WithMockUser` verify security configuration.
+
+
 
 ### Required Work
 
-- Require authentication for mutating API operations (`POST`, `PUT`, `DELETE`) under `/api/**`.
-- Document the chosen GET policy (public read versus authenticated read) in the README or pull-request description.
+- Require an authenticated user for Swagger UI and OpenAPI docs (for example `/swagger-ui/**` and `/v3/api-docs/**`).
+- Under `/api/**`:
+  - Allow `GET` for authorities `USER` and `ADMIN`.
+  - Allow `POST`, `PUT`, and `DELETE` only for authority `ADMIN`.
+  - Reject anonymous access to `/api/**`.
+- Keep Thymeleaf `/admin/**` restricted to `ADMIN` as established in Branch 5.
 - Add security tests that verify:
-  - Anonymous mutating requests are rejected.
-  - An authenticated non-admin cannot access admin pages/endpoints as applicable.
-  - An admin can access administrator features.
+  - Anonymous API and Swagger requests are rejected.
+  - A `USER` can `GET` a representative API resource and is forbidden on `POST`/`PUT`/`DELETE`.
+  - An `ADMIN` can `GET` and write (`POST`/`PUT`/`DELETE`) a representative API resource.
+  - A `USER` cannot access `/admin/**`; an `ADMIN` can.
 - Keep changes focused on security; do not add unrelated API features.
+
+
 
 ### Checkpoint
 
-- Unauthenticated `POST`/`PUT`/`DELETE` to a representative API resource fails with 401 or 403 as configured.
-- Authenticated allowed operations still succeed.
+- Opening Swagger while anonymous redirects to login (or otherwise denies access).
+- After signing in as `USER`, Swagger opens, API `GET` succeeds, and a write operation fails with 403.
+- After signing in as `ADMIN`, Swagger write operations and `/admin/**` succeed.
 - Security tests pass locally with Maven.
-- Students can explain that Swagger/Postman calls are subject to the same rules as the browser.
+- Students can explain the full Role Authorization Policy matrix.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
+
+
 
 ## Verification
 
@@ -459,13 +572,19 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 6. Demonstrate logout and show that protected pages again require authentication.
 7. Demonstrate forced password change for an account with `passwordChangeRequired=true`.
 8. Change a password and verify only that user’s database row changes.
-9. Attempt an unauthenticated mutating API request and show that it is rejected.
-10. Run the security-focused tests and show that they pass.
-11. In the video or written explanation, contrast Lab 4’s intentional insecurity with Lab 5’s enforced authentication and authorization.
+9. As a `USER`, show a successful API `GET` and a failed `POST`/`PUT`/`DELETE` (including from Swagger if demonstrated).
+10. As an `ADMIN`, show a successful API write and successful access to `/admin/**`.
+11. Show that anonymous access to Swagger is denied.
+12. Run the security-focused tests and show that they pass.
+13. In the video or written explanation, contrast Lab 4’s intentional insecurity with Lab 5’s enforced authentication and authorization.
 
 ---
 
+
+
 ## Deliverables
+
+
 
 ### 1. GitHub Repository
 
@@ -476,6 +595,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 - Updated README instructions for local startup and documented demo credentials.
 - No committed real production passwords, API keys, or cloud database secrets. Use environment variables or a local profile for sensitive configuration.
 
+
+
 ### 2. Video Demonstration
 
 - Successful form login against PostgreSQL users.
@@ -484,8 +605,10 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 - Logout and session end.
 - Forced password-change path.
 - BCrypt hash visible in PostgreSQL for a registered or updated user.
-- Rejected unauthenticated mutating API request.
+- Swagger requires login; `USER` can GET via API/Swagger but writes fail; `ADMIN` can write.
 - An explicit explanation of what Lab 4 left insecure and what Lab 5 now enforces.
+
+
 
 ### 3. AI References
 
@@ -496,6 +619,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 - Explanation of what the student reviewed, corrected, or rejected.
 
 ---
+
+
 
 ## Optional Stretch Branches
 
@@ -515,6 +640,8 @@ Move datasource credentials to environment variables or `application-local.prope
 
 ---
 
+
+
 ## Study Guide — Lab 5
 
 This study guide emphasizes Spring Security concepts that build directly on Lab 4’s user-management work.
@@ -531,6 +658,8 @@ Students should be able to explain:
 6. How `PasswordEncoder` verifies a password without storing or comparing plain text after Branch 9.
 7. What an authenticated session means for later requests.
 
+
+
 ### Authorization
 
 Students should be able to explain:
@@ -540,6 +669,9 @@ Students should be able to explain:
 3. Why removing a link from a navbar is not authorization.
 4. Why `/admin/**` must be protected by the filter chain.
 5. Why REST endpoints need their own authorization rules.
+6. The Role Authorization Policy: `USER` = GET only; `ADMIN` = GET/POST/PUT/DELETE; Swagger requires an authenticated user.
+
+
 
 ### UserDetails and Roles
 
@@ -551,6 +683,8 @@ Students should be able to explain:
 4. How the `enabled` flag integrates with authentication.
 5. Why this lab uses the database rather than an in-memory user list.
 
+
+
 ### Password Encoding
 
 Students should be able to explain:
@@ -561,6 +695,8 @@ Students should be able to explain:
 4. Why seed SQL must be updated when the encoder changes.
 5. Why administration pages must never display password hashes as if they were useful UI data.
 
+
+
 ### Forced Password Change
 
 Students should be able to explain:
@@ -568,6 +704,8 @@ Students should be able to explain:
 1. The purpose of `passwordChangeRequired`.
 2. Why enforcement belongs in the authentication success path.
 3. Why password changes must target the authenticated principal.
+
+
 
 ### MVC, REST, and Security Together
 
@@ -578,6 +716,8 @@ Students should understand that:
 3. Services remain responsible for business rules; security remains responsible for access control.
 4. Lab 5 does not abandon the API-centered architecture of Labs 1–4; it secures it.
 
+
+
 ### Common Failure Points
 
 Students should be prepared to diagnose:
@@ -587,3 +727,4 @@ Students should be prepared to diagnose:
 3. Navbar `sec:authorize` expressions that do nothing because the Security dialect is missing.
 4. Change-password bugs that update the wrong database row.
 5. A secure browser UI with wide-open mutating API endpoints.
+
