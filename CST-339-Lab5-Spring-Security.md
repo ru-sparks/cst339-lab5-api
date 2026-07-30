@@ -1,0 +1,583 @@
+# CST-339 Lab 5: Spring Security
+
+## Authentication, Authorization, Sessions, and Password Encoding
+
+### Overview
+
+In Labs 1–3, you built, persisted, tested, containerized, and deployed a professional Spring Boot REST API. Lab 4 added application users with Thymeleaf forms for registration, manual login, password change, and administration. Lab 4 was intentionally insecure: passwords were stored and compared as plain text, roles were data rather than enforced authorities, and routes were not protected by a security filter chain.
+
+Lab 5 replaces those temporary mechanisms with Spring Security. You will authenticate against the existing PostgreSQL `users` table, establish authenticated sessions, enforce role-based authorization, hash passwords with BCrypt, and protect both Thymeleaf pages and mutating REST endpoints.
+
+**Important design rule:** Do not introduce an in-memory user store. Lab 4 already provides a working database of application users. Every authentication step in this lab uses `UserRepository` and PostgreSQL.
+
+Complete each branch in order. Each branch is one coherent security feature. Merge the pull request before beginning the next branch. Do not jump ahead—especially do not introduce BCrypt before Branch 9, or login will fail against existing Lab 4 plain-text passwords.
+
+### Purpose
+
+This lab introduces Spring Security as the application’s authentication and authorization framework. The Chinook REST API remains the primary application surface. Thymeleaf continues to serve the small administrative interface created in Lab 4. Spring Security sits in front of both, enforcing who may access which routes.
+
+### Lab Outcomes
+
+- Add Spring Security without immediately breaking Lab 4 behavior.
+- Implement a database-backed `UserDetailsService` using the existing `users` table.
+- Keep the Lab 4 Thymeleaf login page and wire it into Spring Security form login (do not use Spring’s default login page).
+- Protect routes so anonymous users cannot reach authenticated pages.
+- Enforce `ADMIN` access to user-administration pages.
+- Configure logout and auth-aware navigation.
+- Enforce the forced password-change workflow after authentication.
+- Update passwords for the authenticated user only.
+- Encode passwords with BCrypt and update seed data accordingly.
+- Prevent self-registration as `ADMIN`.
+- Protect mutating REST API operations and prove security rules with tests.
+
+### Prerequisites
+
+- Complete Labs 1–4.
+- Begin with the Lab 4 application: Thymeleaf registration, manual login, change-password, user administration, and a PostgreSQL `users` table.
+- Confirm the application starts and existing REST endpoints work before adding Spring Security.
+- Confirm seeded and registered users exist in PostgreSQL and can complete the Lab 4 login workflow.
+- Use the existing feature-branch and pull-request workflow.
+- Add your instructor as a GitHub repository collaborator before Branch 1 so the instructor can grade by pull-request history.
+
+### Architectural Scope
+
+After finishing this lab, the application still supports two presentation styles, now protected by one security configuration:
+
+| Application Area | Presentation Style | Security Responsibility |
+| --- | --- | --- |
+| Album and reporting features | REST controllers returning JSON | Authenticate mutating API calls; document GET policy |
+| User registration and administration | Spring MVC + Thymeleaf | Form login, sessions, roles, password change |
+
+Spring Security does not replace your service layer. Controllers still call services. Services still use repositories. Security decides whether a request is allowed to reach those controllers.
+
+### Authentication versus Authorization
+
+Students must keep these terms distinct:
+
+- **Authentication** answers: Who are you? Form login, `UserDetailsService`, password encoding, and sessions belong here.
+- **Authorization** answers: What may you do? `permitAll`, `authenticated`, and `hasRole("ADMIN")` belong here.
+
+Lab 4 performed credential lookup inside a controller. That is not authentication in the Spring Security sense. Lab 5 moves authentication into the security filter chain so every request can be checked consistently.
+
+### Password Encoding Timing
+
+Until Branch 9, continue using plain-text passwords with `NoOpPasswordEncoder` (or an equivalent temporary approach documented by the instructor). Existing Lab 4 rows store plain text. Introducing BCrypt too early will make login fail for every existing user and will obscure whether the failure is in form login, `UserDetailsService`, or encoding.
+
+Branch 9 encodes new passwords. Branch 10 updates the seed administrator to a known BCrypt hash and removes the temporary encoder.
+
+### GitHub Workflow
+
+Complete each branch in order. Each branch should contain one coherent feature and should be merged before the next branch begins.
+
+1. Create the named feature branch.
+2. Complete and test the required work for that branch only.
+3. Commit with a meaningful message that explains why the change exists.
+4. Push the branch to GitHub.
+5. Open a pull request titled `Lab 5 PR XX: <short title>`.
+6. In the pull request body, list **Done**, **Out of scope**, and **Test plan**.
+7. Merge the pull request into the working branch used for the lab.
+8. Pull the updated main/working branch before creating the next feature branch.
+
+**Branch naming example:** `feature/lab5-pr04-protect-pages`
+
+**Grading note:** The instructor grades the ordered pull-request history, not only the final state of `main`. A pull request that sneaks later features into an earlier branch does not meet the lab requirements.
+
+---
+
+## Branch 1: Add Spring Security with an Open Filter Chain
+
+Add Spring Security to the classpath and configure a filter chain that permits every request. The goal is to prove that the dependency can be introduced without changing Lab 4 behavior.
+
+### Learning Expectations
+
+- What `spring-boot-starter-security` adds to a Spring Boot application.
+- Why an unconfigured or default security setup can unexpectedly lock the application.
+- Why the first security change should be deliberate and minimal.
+
+### Required Work
+
+- Add the `spring-boot-starter-security` dependency.
+- Create a `SecurityConfig` class with a `SecurityFilterChain` bean.
+- Permit all requests (`anyRequest().permitAll()` or equivalent explicit public matchers covering the whole application).
+- Do not configure form login yet.
+- Do not create a `UserDetailsService` yet.
+- Do not add BCrypt yet.
+- Leave the Lab 4 login controller and manual credential check in place.
+
+### Checkpoint
+
+- The application starts successfully.
+- Lab 4 registration, manual login, change-password, and administration still work.
+- Existing JSON endpoints continue to work.
+- Students can explain that Spring Security is present but not yet enforcing authentication.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 2: Create a Database-Backed UserDetailsService
+
+Teach Spring Security how to load application users from PostgreSQL. Do not replace the Lab 4 login form in this branch.
+
+### Learning Expectations
+
+- The role of `UserDetails` and `UserDetailsService`.
+- How application roles become granted authorities.
+- Why `enabled` must be mapped into Spring Security’s account status.
+- Why this lab uses the existing database rather than an in-memory user store.
+
+### Required Work
+
+- Implement a `UserDetailsService` bean that loads users through `UserRepository.findByUsername(...)`.
+- Map `USER` / `ADMIN` into authorities with the `ROLE_` prefix when needed.
+- Map the entity `enabled` flag so disabled accounts cannot authenticate later.
+- Add focused unit tests for role-prefix mapping and disabled-user mapping.
+- Do not remove the Lab 4 login controller yet.
+- Do not configure form login yet.
+- Do not introduce BCrypt yet.
+
+### Checkpoint
+
+- The `UserDetailsService` loads a real PostgreSQL user by username.
+- A missing username results in `UsernameNotFoundException`.
+- Role mapping produces authorities such as `ROLE_USER` or `ROLE_ADMIN`.
+- Disabled users are represented as disabled `UserDetails`.
+- The Lab 4 browser login workflow still uses the old controller.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 3: Wire the Thymeleaf Login Page into Spring Security
+
+Keep the Lab 4 Thymeleaf login page and Bootstrap styling. Do **not** use Spring Security’s default generated login page. Change what happens when the form is submitted: Spring Security owns authentication, while your MVC controller continues to serve the custom HTML page.
+
+### Learning Expectations
+
+- Difference between a login **page** (Thymeleaf view) and login **processing** (Spring Security filter).
+- How `formLogin().loginPage("/login")` points Spring Security at your existing page.
+- How the Thymeleaf form posts `username` and `password` into the Spring Security flow.
+- Why the Lab 4 controller’s manual password comparison must be removed, while the GET that renders `login.html` remains.
+- Why password encoding remains temporary in this branch.
+
+### Required Work
+
+- Configure `formLogin` with `.loginPage("/login")` so Spring Security uses your Thymeleaf page, not the framework default.
+- Keep the existing `login.html` template and overall page design. Adjust only what is required for Spring Security integration (typically `name="username"` and `name="password"`, and posting to the configured login-processing URL).
+- Keep a GET `/login` controller mapping (or equivalent) that returns the Thymeleaf `login` view.
+- Remove the Lab 4 hand-rolled POST login logic that compared passwords in application code. Spring Security’s filter now performs authentication using the Branch 2 `UserDetailsService`.
+- Display login errors through the existing page (for example `/login?error` handled in the template), not through Spring’s default error page.
+- Configure a temporary `PasswordEncoder` such as `NoOpPasswordEncoder` so existing plain-text Lab 4 passwords continue to work.
+- Do not add `hasRole("ADMIN")` yet; leave authorization tightening for Branch 4 and Branch 5.
+- Do not introduce BCrypt yet.
+
+### Checkpoint
+
+- The browser still shows the course Thymeleaf/Bootstrap login page—not Spring’s default login screen.
+- A valid PostgreSQL user can sign in through that page.
+- Invalid credentials return the user to the same Thymeleaf login page with a general error.
+- The controller no longer compares passwords manually.
+- Students can explain that the view is still theirs, while authentication is now Spring Security’s responsibility.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 4: Protect Authenticated Pages
+
+Configure which routes are public and which require an authenticated session.
+
+### Learning Expectations
+
+- Request matchers and authorization rules.
+- The difference between “the page exists” and “the page is reachable anonymously.”
+- Why public assets and login/register endpoints must remain reachable.
+
+### Required Work
+
+- Permit public routes needed by the application, such as `/`, `/login`, `/register`, error pages, static assets, and Swagger/OpenAPI paths if used in the course.
+- Require authentication for all other requests (`anyRequest().authenticated()`).
+- Keep `/admin/**` reachable by any authenticated user for this branch only, or leave a temporary rule that will be tightened in Branch 5—but do not implement final admin-only enforcement yet if it would combine two lessons. Preferred approach: authenticated users may still open admin pages until Branch 5.
+- Verify anonymous users are redirected to login when requesting a protected page.
+
+### Checkpoint
+
+- Anonymous users can open public pages.
+- Anonymous users cannot open protected pages without signing in.
+- Authenticated users can open protected non-admin pages.
+- Students can explain which matchers are public and why.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 5: Enforce Administrator Authorization
+
+Protect user administration so only users with the `ADMIN` role can access it.
+
+### Learning Expectations
+
+- Authentication versus authorization.
+- How `hasRole("ADMIN")` relates to `ROLE_ADMIN` authorities.
+- Why hiding a navbar link is not authorization.
+
+### Required Work
+
+- Restrict `/admin/**` with `hasRole("ADMIN")`.
+- Confirm authority mapping from Branch 2 produces the correct admin authority.
+- Keep ordinary authenticated `USER` accounts able to use non-admin authenticated features.
+- Do not introduce BCrypt yet.
+- Do not yet focus on API authorization; that is Branch 12.
+
+### Checkpoint
+
+- An `ADMIN` user can open `/admin/users` and perform administration actions.
+- A `USER` account receives 403 Forbidden (or the course-standard access-denied behavior) when requesting `/admin/users`.
+- Students can explain that Lab 4’s open admin URL is now closed by the filter chain.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 6: Configure Logout and Auth-Aware Navigation
+
+Complete the session lifecycle in the browser UI.
+
+### Learning Expectations
+
+- Logout as a security concern, not only a link.
+- How Thymeleaf can adapt navigation based on authentication state.
+- Why the Security dialect is required for `sec:authorize` expressions.
+
+### Required Work
+
+- Configure logout (logout URL and logout success URL).
+- Update the shared navigation bar so authenticated users see Logout and anonymous users see Login and Register.
+- Add the Thymeleaf Spring Security dialect dependency/configuration if `sec:authorize` is used.
+- Optionally show User Administration only to administrators.
+- Do not introduce BCrypt yet.
+
+### Checkpoint
+
+- Logout ends the authenticated session.
+- After logout, protected pages again require sign-in.
+- The navbar reflects authenticated versus anonymous state.
+- Direct visits to admin URLs remain blocked for non-admin users.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 7: Forced Password Change After Login
+
+Use an authentication success handler to honor `passwordChangeRequired` from the database.
+
+### Learning Expectations
+
+- What happens after successful authentication.
+- Why password-change enforcement belongs in the security flow, not only in a cooperative redirect.
+- How Lab 4’s temporary redirect becomes a real post-authentication rule.
+
+### Required Work
+
+- Implement an `AuthenticationSuccessHandler` (or equivalent success handling) that:
+  - Sends users with `passwordChangeRequired=true` to `/change-password`.
+  - Sends other users to a sensible default such as `/`.
+- Keep the change-password page and service available for the next branch’s Principal-based update if not already complete.
+- Do not introduce BCrypt yet.
+
+### Checkpoint
+
+- The seeded or flagged administrator with `passwordChangeRequired=true` lands on the change-password page after login.
+- A user with `passwordChangeRequired=false` lands on the normal success destination.
+- Students can explain that this rule runs only after successful authentication.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 8: Secure Change Password for the Authenticated User
+
+Ensure password changes update the signed-in user, not an arbitrary or “first” database row.
+
+### Learning Expectations
+
+- How to identify the current user through `Principal` or the SecurityContext.
+- Why Lab 4-style “find first user” password updates are unacceptable.
+- Why `/change-password` must require authentication.
+
+### Required Work
+
+- Require authentication for `/change-password`.
+- Update `UserService` so password changes are performed by username for the authenticated user.
+- Update the change-password controller to pass `Principal.getName()` (or equivalent) into the service.
+- Clear `passwordChangeRequired` after a successful change.
+- Redirect to login with a success message after password change, or follow the course-standard post-change flow.
+- Do not introduce BCrypt yet; store the new password in the temporary plain-text form so Branches 3–8 remain testable against existing data conventions.
+
+### Checkpoint
+
+- Changing a password updates only the authenticated user’s row in PostgreSQL.
+- `passwordChangeRequired` becomes false for that user.
+- Another user’s password is not modified.
+- Anonymous access to change-password is blocked.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 9: Introduce BCrypt Password Encoding
+
+Replace temporary plain-text password handling for newly written passwords.
+
+### Learning Expectations
+
+- Why passwords must be stored as irreversible hashes.
+- How `PasswordEncoder` participates in authentication and password updates.
+- Why encoding on write and matching on authentication must use the same encoder.
+
+### Required Work
+
+- Replace `NoOpPasswordEncoder` with `BCryptPasswordEncoder`.
+- Encode passwords when registering new users.
+- Encode passwords when changing passwords.
+- Do not quietly break all existing plain-text users without a plan; document that existing plain-text rows will be repaired in Branch 10, or provide a controlled migration path approved by the instructor.
+- Update service tests to expect encoded passwords where appropriate.
+
+### Checkpoint
+
+- A newly registered user’s PostgreSQL password value is a BCrypt hash, not plain text.
+- That new user can log in successfully.
+- Password change stores a BCrypt hash.
+- Students can explain why BCrypt hashes should never be displayed in administration pages.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 10: Update Seed Data and Complete Encoding Migration
+
+Finish the password-encoding story for the known administrator and any required seed users.
+
+### Learning Expectations
+
+- How seed data must match the application’s password encoder.
+- Why SQL scripts belong with the source tree.
+- Why plain-text credentials must not remain in committed seed data after encoding is required.
+
+### Required Work
+
+- Update `users.sql` (or the course-standard seed script) so the administrator password is a BCrypt hash of a documented password.
+- Ensure the seeded admin can log in with that documented password.
+- Remove remaining temporary NoOp usage.
+- Update README with the documented demo credentials for local development. Do not commit real personal or production secrets.
+- Verify disabled-user and role behavior still work with hashed passwords.
+
+### Checkpoint
+
+- Seed script contains a BCrypt hash, not `password` in plain text.
+- Seeded admin login succeeds.
+- Registration and password change continue to store hashes.
+- README documents local demo credentials without exposing unrelated secrets.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 11: Harden Self-Registration
+
+Close privilege-escalation gaps in the registration workflow.
+
+### Learning Expectations
+
+- Least privilege for self-registration.
+- Why client-side controls and hidden fields are not security controls.
+- Difference between assigning a default role and accepting a requested role from the browser.
+
+### Required Work
+
+- Ensure self-registration always assigns `USER`.
+- Remove any role picker or role input from the registration form if present.
+- Reject or ignore manipulated requests that attempt to register as `ADMIN`.
+- Keep username uniqueness and password confirmation validation in place.
+- Newly registered users should still receive encoded passwords from Branch 9.
+
+### Checkpoint
+
+- A normal registration creates a `USER` in PostgreSQL.
+- A crafted request cannot create an `ADMIN` through the public registration form.
+- Duplicate usernames are still rejected.
+- The new user can log in and cannot open `/admin/users`.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Branch 12: Protect Mutating APIs and Add Security Tests
+
+Extend authorization to the REST API and prove the security rules with automated tests.
+
+### Learning Expectations
+
+- Why a secured browser UI does not automatically secure JSON endpoints.
+- How to choose a GET policy for APIs in a teaching application.
+- How MockMvc and `@WithMockUser` verify security configuration.
+
+### Required Work
+
+- Require authentication for mutating API operations (`POST`, `PUT`, `DELETE`) under `/api/**`.
+- Document the chosen GET policy (public read versus authenticated read) in the README or pull-request description.
+- Add security tests that verify:
+  - Anonymous mutating requests are rejected.
+  - An authenticated non-admin cannot access admin pages/endpoints as applicable.
+  - An admin can access administrator features.
+- Keep changes focused on security; do not add unrelated API features.
+
+### Checkpoint
+
+- Unauthenticated `POST`/`PUT`/`DELETE` to a representative API resource fails with 401 or 403 as configured.
+- Authenticated allowed operations still succeed.
+- Security tests pass locally with Maven.
+- Students can explain that Swagger/Postman calls are subject to the same rules as the browser.
+
+Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
+
+---
+
+## Verification
+
+1. Start the completed Lab 5 application with Spring Security active.
+2. Open the public home/login/register pages without authenticating.
+3. Register a new user and verify the PostgreSQL password value is a BCrypt hash and the role is `USER`.
+4. Log in as the new user and show that `/admin/users` is forbidden.
+5. Log in as the seeded administrator and open user administration successfully.
+6. Demonstrate logout and show that protected pages again require authentication.
+7. Demonstrate forced password change for an account with `passwordChangeRequired=true`.
+8. Change a password and verify only that user’s database row changes.
+9. Attempt an unauthenticated mutating API request and show that it is rejected.
+10. Run the security-focused tests and show that they pass.
+11. In the video or written explanation, contrast Lab 4’s intentional insecurity with Lab 5’s enforced authentication and authorization.
+
+---
+
+## Deliverables
+
+### 1. GitHub Repository
+
+- All twelve feature branches, or an instructor-approved equivalent branch structure that preserves the same incremental history.
+- Pull requests and merge history in order.
+- Meaningful commit messages.
+- Instructor added as a collaborator before Branch 1.
+- Updated README instructions for local startup and documented demo credentials.
+- No committed real production passwords, API keys, or cloud database secrets. Use environment variables or a local profile for sensitive configuration.
+
+### 2. Video Demonstration
+
+- Successful form login against PostgreSQL users.
+- Authorization failure for a non-admin visiting administration.
+- Successful admin access.
+- Logout and session end.
+- Forced password-change path.
+- BCrypt hash visible in PostgreSQL for a registered or updated user.
+- Rejected unauthenticated mutating API request.
+- An explicit explanation of what Lab 4 left insecure and what Lab 5 now enforces.
+
+### 3. AI References
+
+- Prompt or prompts used.
+- AI system and model.
+- Date used.
+- Summary of how the response influenced the work.
+- Explanation of what the student reviewed, corrected, or rejected.
+
+---
+
+## Optional Stretch Branches
+
+These are not required unless announced by the instructor.
+
+### Stretch A: Re-enable CSRF for Browser Forms
+
+Re-enable CSRF protection for Thymeleaf form posts and add CSRF hidden fields to login, registration, password-change, logout, and administration forms. Document the API CSRF strategy separately.
+
+### Stretch B: Method Security
+
+Add `@EnableMethodSecurity` and protect selected service methods with `@PreAuthorize`.
+
+### Stretch C: Externalize Secrets
+
+Move datasource credentials to environment variables or `application-local.properties` that is not committed.
+
+---
+
+## Study Guide — Lab 5
+
+This study guide emphasizes Spring Security concepts that build directly on Lab 4’s user-management work.
+
+### Authentication
+
+Students should be able to explain:
+
+1. Why Lab 4 credential lookup was not secure authentication.
+2. What a security filter chain does on each request.
+3. How a custom Thymeleaf login page is wired into Spring Security form login without using the default login page.
+4. How form login submits credentials to Spring Security.
+5. How `UserDetailsService` loads a user from PostgreSQL.
+6. How `PasswordEncoder` verifies a password without storing or comparing plain text after Branch 9.
+7. What an authenticated session means for later requests.
+
+### Authorization
+
+Students should be able to explain:
+
+1. The difference between authentication and authorization.
+2. The meaning of `permitAll`, `authenticated`, and `hasRole("ADMIN")`.
+3. Why removing a link from a navbar is not authorization.
+4. Why `/admin/**` must be protected by the filter chain.
+5. Why REST endpoints need their own authorization rules.
+
+### UserDetails and Roles
+
+Students should be able to explain:
+
+1. The relationship between the `User` entity and Spring Security `UserDetails`.
+2. Why authorities commonly use the `ROLE_` prefix.
+3. How the `enabled` flag integrates with authentication.
+4. Why this lab uses the database rather than an in-memory user list.
+
+### Password Encoding
+
+Students should be able to explain:
+
+1. Why plain-text password storage is unacceptable in real systems.
+2. Why Lab 5 delays BCrypt until after form login and route protection work.
+3. What a BCrypt hash looks like at a high level and why it is not reversible.
+4. Why seed SQL must be updated when the encoder changes.
+5. Why administration pages must never display password hashes as if they were useful UI data.
+
+### Forced Password Change
+
+Students should be able to explain:
+
+1. The purpose of `passwordChangeRequired`.
+2. Why enforcement belongs in the authentication success path.
+3. Why password changes must target the authenticated principal.
+
+### MVC, REST, and Security Together
+
+Students should understand that:
+
+1. Thymeleaf pages and REST controllers can coexist in one Spring Boot application.
+2. Spring Security can protect both styles of endpoint.
+3. Services remain responsible for business rules; security remains responsible for access control.
+4. Lab 5 does not abandon the API-centered architecture of Labs 1–4; it secures it.
+
+### Common Failure Points
+
+Students should be prepared to diagnose:
+
+1. Login failures caused by introducing BCrypt before migrating existing passwords.
+2. `403` errors caused by missing `ROLE_` authority mapping.
+3. Navbar `sec:authorize` expressions that do nothing because the Security dialect is missing.
+4. Change-password bugs that update the wrong database row.
+5. A secure browser UI with wide-open mutating API endpoints.
