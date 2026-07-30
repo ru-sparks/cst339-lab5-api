@@ -67,6 +67,13 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Lab 5 Branch 1: Spring Security on the classpath. An open SecurityFilterChain
+		     must also be defined, or Boot's default security (generated password + default
+		     login page) will lock the application. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
 	</dependencies>
 
 	<build>
