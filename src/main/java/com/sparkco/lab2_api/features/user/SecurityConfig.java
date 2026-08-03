@@ -14,10 +14,11 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Lab 5 security configuration.
  *
- * <p><b>Branch 1:</b> open {@link SecurityFilterChain} so Lab 4 routes stay reachable.
+ * <p><b>Branch 1:</b> open filter chain so Lab 4 routes stay reachable.
  * <p><b>Branch 2:</b> database-backed {@link UserDetailsService}.
- * <p><b>Branch 3:</b> {@code formLogin} uses the Thymeleaf {@code /login} page; Spring Security
- * owns authentication. Authorization tightening and BCrypt come in later branches.
+ * <p><b>Branch 3:</b> {@code formLogin} uses the Thymeleaf {@code /login} page.
+ * <p><b>Branch 4:</b> public matchers versus {@code authenticated()} for everything else.
+ * Admin-only rules and API/Swagger hardening come in later branches.
  */
 @Configuration
 @EnableWebSecurity
@@ -30,19 +31,39 @@ public class SecurityConfig {
     }
 
     /**
-     * Security filter chain for Branch 3.
+     * Security filter chain for Branch 4.
      *
-     * <p>Routes remain {@code permitAll} so Lab 4 pages and APIs stay reachable while we
-     * prove form login. {@code formLogin} points at the custom Thymeleaf page (not Spring's
-     * default login UI). POST {@code /login} is processed by Spring Security's filter, which
-     * calls {@link UserDetailsService#loadUserByUsername(String)} and the {@link PasswordEncoder}.
+     * <p>Anonymous users may reach public pages (home, login, register, static assets) and,
+     * temporarily, APIs/Swagger (finalized in Branch 12). All other requests require an
+     * authenticated session created by form login. {@code /admin/**} is reachable by any
+     * authenticated user here; Branch 5 restricts it to {@code ADMIN}.
+     *
+     * <p>Unauthenticated access to a protected page redirects to {@code /login} (the Thymeleaf
+     * page), because that is the configured {@code formLogin().loginPage(...)}.
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // Still open: Branch 4 will require authentication for non-public routes.
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                // Wire the existing Thymeleaf login page into Spring Security.
+                .authorizeHttpRequests(auth -> auth
+                        // Public browser pages and static assets
+                        .requestMatchers(
+                                "/",
+                                "/login",
+                                "/register",
+                                "/error",
+                                "/style.css",
+                                "/index.html")
+                        .permitAll()
+                        // Temporary: API + Swagger stay open until Branch 12 applies the role matrix
+                        .requestMatchers(
+                                "/api/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/v3/api-docs/**",
+                                "/webjars/**")
+                        .permitAll()
+                        // Everything else (including /change-password and /admin/**) needs a login
+                        .anyRequest().authenticated())
                 .formLogin(form -> form
                         // GET /login is still rendered by LoginController → login.html
                         .loginPage("/login")
@@ -68,9 +89,6 @@ public class SecurityConfig {
      * registered with the {@code AuthenticationManager} (via {@code DaoAuthenticationProvider}).
      * On form login, the filter calls {@code loadUserByUsername(...)}, then the
      * {@link PasswordEncoder} compares the submitted password to the stored value.
-     *
-     * <p><b>Branch 3:</b> browser login POST now goes through this path (no more manual
-     * password {@code equals} in {@code LoginController}).
      */
     @Bean
     public UserDetailsService userDetailsService() {
