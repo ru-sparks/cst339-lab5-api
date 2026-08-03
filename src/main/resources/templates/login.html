@@ -20,6 +20,13 @@
                         <h2 class="card-title mb-3 text-center">Sign In</h2>
                         <p class="text-muted text-center">Access your account.</p>
 
+                        <!-- Spring Security redirects here with ?error after a failed form login -->
+                        <div th:if="${param.error}" class="alert alert-danger" role="alert">
+                            Invalid username or password.
+                        </div>
+                        <div th:if="${param.logout}" class="alert alert-success" role="alert">
+                            You have been signed out.
+                        </div>
                         <div th:if="${success}" class="alert alert-success" role="alert">
                             <span th:text="${success}"></span>
                         </div>
@@ -27,16 +34,21 @@
                             <span th:text="${error}"></span>
                         </div>
 
-                        <form th:action="@{/login}" th:object="${loginForm}" method="post">
+                        <!--
+                          Spring Security form login expects parameter names "username" and "password".
+                          POST is handled by Security's filter at loginProcessingUrl (/login), not by LoginController.
+                        -->
+                        <form th:action="@{/login}" method="post">
                             <div class="mb-3">
                                 <label for="username" class="form-label">Username</label>
-                                <input type="text" class="form-control" id="username" th:field="*{username}" required />
+                                <input type="text" class="form-control" id="username" name="username" required
+                                    autocomplete="username" />
                             </div>
 
                             <div class="mb-3">
                                 <label for="password" class="form-label">Password</label>
-                                <input type="password" class="form-control" id="password" th:field="*{password}"
-                                    required />
+                                <input type="password" class="form-control" id="password" name="password" required
+                                    autocomplete="current-password" />
                             </div>
 
                             <button type="submit" class="btn btn-primary w-100">Login</button>

@@ -7,14 +7,17 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.NoOpPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Lab 5 security configuration.
  *
- * <p><b>Branch 1:</b> open {@link SecurityFilterChain} so Lab 4 behavior is preserved.
- * <p><b>Branch 2:</b> database-backed {@link UserDetailsService}. Form login is still Lab 4's
- * hand-rolled controller; Spring Security does not own {@code /login} POST yet.
+ * <p><b>Branch 1:</b> open {@link SecurityFilterChain} so Lab 4 routes stay reachable.
+ * <p><b>Branch 2:</b> database-backed {@link UserDetailsService}.
+ * <p><b>Branch 3:</b> {@code formLogin} uses the Thymeleaf {@code /login} page; Spring Security
+ * owns authentication. Authorization tightening and BCrypt come in later branches.
  */
 @Configuration
 @EnableWebSecurity
@@ -27,20 +30,28 @@ public class SecurityConfig {
     }
 
     /**
-     * Open filter chain: every request is permitted.
+     * Security filter chain for Branch 3.
      *
-     * <p>No {@code formLogin} in Branch 2. Lab 4's {@code LoginController} still performs the
-     * manual credential check in the browser flow.
+     * <p>Routes remain {@code permitAll} so Lab 4 pages and APIs stay reachable while we
+     * prove form login. {@code formLogin} points at the custom Thymeleaf page (not Spring's
+     * default login UI). POST {@code /login} is processed by Spring Security's filter, which
+     * calls {@link UserDetailsService#loadUserByUsername(String)} and the {@link PasswordEncoder}.
      */
-    //  Using @Bean, the method is the factory, and the return value is the bean.
-    // Only classes that Spring treats as configuration sources can define @Bean methods.
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // Permit all routes so Lab 4 registration, login, admin, and /api/** remain reachable.
+                // Still open: Branch 4 will require authentication for non-public routes.
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                // Lab 4 Thymeleaf forms do not include CSRF tokens yet. Disabling CSRF here
-                // keeps POST workflows working; a later stretch branch can re-enable CSRF.
+                // Wire the existing Thymeleaf login page into Spring Security.
+                .formLogin(form -> form
+                        // GET /login is still rendered by LoginController → login.html
+                        .loginPage("/login")
+                        // POST /login is handled by the UsernamePasswordAuthenticationFilter
+                        .loginProcessingUrl("/login")
+                        .failureUrl("/login?error")
+                        .defaultSuccessUrl("/", true)
+                        .permitAll())
+                // Lab 4 Thymeleaf forms do not include CSRF tokens yet.
                 .csrf(csrf -> csrf.disable());
 
         return http.build();
@@ -52,26 +63,33 @@ public class SecurityConfig {
      * <p><b>What this bean does:</b> given a username, it loads the matching Lab 4
      * {@link User} from PostgreSQL through {@link UserRepository} and converts it to
      * Spring Security {@link UserDetails} (username, password, authorities, enabled).
-     * There is no in-memory user list.
      *
-     * <p><b>How it is wired:</b> declaring this method as a {@code @Bean} puts a
-     * {@link UserDetailsService} into the Spring context. With {@code @EnableWebSecurity},
-     * Spring Boot / Spring Security detect that bean and register it with the global
-     * {@code AuthenticationManager} (typically via a {@code DaoAuthenticationProvider}).
-     * You do not call {@code userDetailsService()} from controllers yourself. When
-     * authentication runs later (Branch 3 {@code formLogin}), the filter invokes
-     * {@code loadUserByUsername(...)} on this bean, then compares the submitted password
-     * using the configured {@code PasswordEncoder}.
+     * <p><b>How it is wired:</b> this {@code @Bean} is detected by Spring Security and
+     * registered with the {@code AuthenticationManager} (via {@code DaoAuthenticationProvider}).
+     * On form login, the filter calls {@code loadUserByUsername(...)}, then the
+     * {@link PasswordEncoder} compares the submitted password to the stored value.
      *
-     * <p><b>Branch 2 scope:</b> the bean is registered and ready, but the Lab 4
-     * {@code LoginController} still performs its own credential check for the browser
-     * login page. Missing usernames throw {@link UsernameNotFoundException}.
+     * <p><b>Branch 3:</b> browser login POST now goes through this path (no more manual
+     * password {@code equals} in {@code LoginController}).
      */
     @Bean
     public UserDetailsService userDetailsService() {
         return username -> userRepository.findByUsername(username)
                 .map(this::toUserDetails)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+    }
+
+    /**
+     * Temporary password encoder for Lab 4 plain-text passwords.
+     *
+     * <p>{@link NoOpPasswordEncoder} performs no hashing so existing database rows keep
+     * working. This is intentionally insecure and is replaced with BCrypt in a later branch.
+     * Do not use NoOp in production.
+     */
+    @Bean
+    @SuppressWarnings("deprecation")
+    public PasswordEncoder passwordEncoder() {
+        return NoOpPasswordEncoder.getInstance();
     }
 
     /**
