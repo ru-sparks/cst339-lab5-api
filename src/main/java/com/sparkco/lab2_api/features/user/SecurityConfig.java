@@ -32,6 +32,8 @@ public class SecurityConfig {
      * <p>No {@code formLogin} in Branch 2. Lab 4's {@code LoginController} still performs the
      * manual credential check in the browser flow.
      */
+    //  Using @Bean, the method is the factory, and the return value is the bean.
+    // Only classes that Spring treats as configuration sources can define @Bean methods.
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
