@@ -86,11 +86,11 @@ When writing shared security wording, prefer `/api/**` and “a representative A
 11. Harden registration (no self-ADMIN)
 12. API method rules + Swagger auth + security tests
 
-### Lab 5 implementation status (as of Branch 2 in progress)
+### Lab 5 implementation status (as of Branch 3 in progress)
 
-- Branch 1 merged to `main` (PR #1).
-- Branch 2: `feature/lab5-pr02-user-details-service` — DB `UserDetailsService`, authorities `USER`/`ADMIN` (no `ROLE_` prefix), unit tests; Lab 4 login controller unchanged.
-- Next after merge: Branch 3 (wire Thymeleaf login into `formLogin`).
+- Branches 1–2 merged to `main`.
+- Branch 3: `feature/lab5-pr03-wire-thymeleaf-login` — Thymeleaf `formLogin`, NoOpPasswordEncoder, LoginController GET-only; `UserDetailsService` used at runtime on POST `/login`.
+- Next after merge: Branch 4 (public vs authenticated pages).
 
 ### Key paths
 

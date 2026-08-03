@@ -148,6 +148,14 @@ Add Spring Security to the classpath and configure a filter chain that permits e
 - Existing JSON endpoints continue to work.
 - Students can explain that Spring Security is present but not yet enforcing authentication.
 
+### What to expect now
+
+Run the application and **examine** the behavior. Be ready to **explain** what you observe—not only that it “works.”
+
+- Confirm Lab 4 login, register, admin, and a sample API call still behave as before.
+- Optionally remove or comment out the open filter chain briefly (locally, do not commit) and restart: notice Spring’s default login and the generated password in the console, then restore `permitAll` and explain the difference.
+- In your PR notes, explain why Spring Security is on the classpath yet the app does not force a secured login experience yet.
+
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
@@ -191,6 +199,15 @@ Teach Spring Security how to load application users from PostgreSQL. Do not repl
 - Disabled users are represented as disabled `UserDetails`.
 - The Lab 4 browser login workflow still uses the old controller and does **not** require `UserDetailsService` to run for a successful page login.
 
+### What to expect now
+
+Run the application and **examine** the behavior. Be ready to **explain** what you observe.
+
+- Sign in with the Lab 4 Thymeleaf form and confirm it still uses the hand-rolled controller.
+- Check startup logs for evidence that a `UserDetailsService` was registered with the `AuthenticationManager`.
+- Explain why that log line does **not** mean `loadUserByUsername` ran during your browser login.
+- Point to your unit tests as the place this branch proves role and enabled mapping.
+
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
@@ -232,6 +249,15 @@ Keep the Lab 4 Thymeleaf login page and Bootstrap styling. Do **not** use Spring
 - The controller no longer compares passwords manually.
 - Students can explain that the view is still theirs, while authentication is now Spring Security’s responsibility.
 
+### What to expect now
+
+Run the application and **examine** the login flow. Be ready to **explain** what changed.
+
+- Successful login with a known database user; failed login with a wrong password (`/login?error` on your Thymeleaf page).
+- Confirm you still see *your* Bootstrap login page—not Spring’s default form.
+- Explain that POST `/login` is now handled by Spring Security, which calls `UserDetailsService` and the temporary `PasswordEncoder`.
+- Explain why routes such as `/admin/users` may still be reachable without a meaningful security session policy until later branches tighten authorization.
+
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
@@ -266,6 +292,15 @@ Configure which routes are public and which require an authenticated session.
 - Anonymous users cannot open protected pages without signing in.
 - Authenticated users can open protected non-admin pages.
 - Students can explain which matchers are public and why.
+
+### What to expect now
+
+Run the application and **examine** anonymous versus authenticated access. Be ready to **explain** your matcher choices.
+
+- As an anonymous user, open `/`, `/login`, and `/register` successfully.
+- As an anonymous user, attempt a protected page (for example `/change-password` or `/admin/users`) and observe the redirect to login.
+- Sign in, then reopen that protected page and describe what changed.
+- In your PR notes, list which paths are public and explain why each must stay public.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
@@ -302,6 +337,14 @@ Protect user administration so only users with the `ADMIN` role can access it.
 - A `USER` account receives 403 Forbidden (or the course-standard access-denied behavior) when requesting `/admin/users`.
 - Students can explain that Lab 4’s open admin URL is now closed by the filter chain.
 
+### What to expect now
+
+Run the application and **examine** role-based access. Be ready to **explain** authentication versus authorization.
+
+- Sign in as `USER` and request `/admin/users`; observe denial.
+- Sign in as `ADMIN` and complete the same request successfully.
+- Explain why being authenticated is not enough for administration, and why `hasAuthority("ADMIN")` matches the database role value with no `ROLE_` prefix.
+
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
@@ -337,6 +380,14 @@ Complete the session lifecycle in the browser UI.
 - The navbar reflects authenticated versus anonymous state.
 - Direct visits to admin URLs remain blocked for non-admin users.
 
+### What to expect now
+
+Run the application and **examine** the session lifecycle in the UI. Be ready to **explain** what logout actually does.
+
+- Sign in and confirm the navbar shows Logout (and hides Login/Register as designed).
+- Log out, then retry a protected URL and explain why access is denied again.
+- If User Administration is shown only to admins, verify that with both roles and explain that hiding a link is not the same as authorization.
+
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
@@ -370,6 +421,14 @@ Use an authentication success handler to honor `passwordChangeRequired` from the
 - The seeded or flagged administrator with `passwordChangeRequired=true` lands on the change-password page after login.
 - A user with `passwordChangeRequired=false` lands on the normal success destination.
 - Students can explain that this rule runs only after successful authentication.
+
+### What to expect now
+
+Run the application and **examine** post-login redirects. Be ready to **explain** where the decision is made.
+
+- Log in as a user with `passwordChangeRequired=true` and confirm you land on `/change-password`.
+- Log in as a user with the flag cleared and confirm the normal success destination.
+- Explain why this belongs in the authentication success path rather than only in a cooperative controller redirect.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
@@ -407,6 +466,14 @@ Ensure password changes update the signed-in user, not an arbitrary or “first�
 - Another user’s password is not modified.
 - Anonymous access to change-password is blocked.
 
+### What to expect now
+
+Run the application and **examine** whose password changes. Be ready to **explain** how the authenticated principal is used.
+
+- Sign in as user A, change the password, and verify only A’s row changed in PostgreSQL.
+- Confirm `passwordChangeRequired` is cleared for A and that anonymous access to `/change-password` is blocked.
+- Explain why updating “the first user in the table” would be incorrect once real authentication exists.
+
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
@@ -441,6 +508,14 @@ Replace temporary plain-text password handling for newly written passwords.
 - That new user can log in successfully.
 - Password change stores a BCrypt hash.
 - Students can explain why BCrypt hashes should never be displayed in administration pages.
+
+### What to expect now
+
+Run the application and **examine** stored passwords. Be ready to **explain** encoding versus authentication.
+
+- Register a new user and inspect the `password` column in PostgreSQL—expect a BCrypt hash, not plain text.
+- Log in as that new user and explain how the same `PasswordEncoder` is used on write and on match.
+- Note what happens (or will happen) for older plain-text rows, and explain why Branch 10 must finish the migration story.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
@@ -477,6 +552,14 @@ Finish the password-encoding story for the known administrator and any required 
 - Registration and password change continue to store hashes.
 - README documents local demo credentials without exposing unrelated secrets.
 
+### What to expect now
+
+Run the application and **examine** seed data against the encoder. Be ready to **explain** consistency between SQL and code.
+
+- Confirm the seed script stores a BCrypt hash and that the documented admin password signs in successfully.
+- Re-check registration/password-change still write hashes.
+- Explain why seed credentials must match the application’s `PasswordEncoder`, and why real secrets must not be committed.
+
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
 ---
@@ -511,6 +594,14 @@ Close privilege-escalation gaps in the registration workflow.
 - A crafted request cannot create an `ADMIN` through the public registration form.
 - Duplicate usernames are still rejected.
 - The new user can log in and cannot open `/admin/users`.
+
+### What to expect now
+
+Run the application and **examine** self-registration privileges. Be ready to **explain** least privilege.
+
+- Register normally and verify the stored role is `USER`.
+- Attempt to force `ADMIN` through the form or a crafted request; explain why the server must ignore or reject it.
+- Sign in as that new user and confirm `/admin/users` remains forbidden.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
@@ -555,6 +646,15 @@ Apply the Role Authorization Policy to the REST API and Swagger, then prove the 
 - After signing in as `ADMIN`, Swagger write operations and `/admin/**` succeed.
 - Security tests pass locally with Maven.
 - Students can explain the full Role Authorization Policy matrix.
+
+### What to expect now
+
+Run the application and **examine** the full Role Authorization Policy. Be ready to **explain** each cell of the matrix with evidence.
+
+- Anonymous: Swagger and `/api/**` denied.
+- As `USER`: Swagger opens, GET succeeds, POST/PUT/DELETE fail with 403.
+- As `ADMIN`: writes succeed; `/admin/**` succeeds.
+- Relate your automated security tests to the same behaviors you demonstrated manually.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
