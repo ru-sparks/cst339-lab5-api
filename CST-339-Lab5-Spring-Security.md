@@ -343,7 +343,7 @@ Run the application and **examine** role-based access. Be ready to **explain** a
 
 - Sign in as `USER` and request `/admin/users`; observe denial.
 - Sign in as `ADMIN` and complete the same request successfully.
-- Explain why being authenticated is not enough for administration, and why `hasAuthority("ADMIN")` matches the database role value with no `ROLE_` prefix.
+- Explain why being authenticated is not enough for administration, and why `hasAuthority("ADMIN")` matches the database role value prefix.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
