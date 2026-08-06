@@ -10,7 +10,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.password.NoOpPasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -116,16 +116,16 @@ public class SecurityConfig {
     }
 
     /**
-     * Temporary password encoder for Lab 4 plain-text passwords.
+     * Lab 5 Branch 9: BCrypt password hashing.
      *
-     * <p>{@link NoOpPasswordEncoder} performs no hashing so existing database rows keep
-     * working. This is intentionally insecure and is replaced with BCrypt in a later
-     * branch. Do not use NoOp in production.
+     * <p>{@link BCryptPasswordEncoder} hashes passwords on encode and verifies them on
+     * login via {@code matches()}. Stored values must be BCrypt hashes — not plain text.
+     * Existing Lab 4 rows need a one-time pgAdmin update to a known BCrypt hash before
+     * those accounts can sign in.
      */
     @Bean
-    @SuppressWarnings("deprecation")
     public PasswordEncoder passwordEncoder() {
-        return NoOpPasswordEncoder.getInstance();
+        return new BCryptPasswordEncoder();
     }
 
     /**

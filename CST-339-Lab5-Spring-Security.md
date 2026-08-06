@@ -91,7 +91,7 @@ Lab 4 performed credential lookup inside a controller. That is not authenticatio
 
 Until Branch 9, continue using plain-text passwords with `NoOpPasswordEncoder` (or an equivalent temporary approach documented by the instructor). Existing Lab 4 rows store plain text. Introducing BCrypt too early will make login fail for every existing user and will obscure whether the failure is in form login, `UserDetailsService`, or encoding.
 
-Branch 9 encodes new passwords. Branch 10 updates the seed administrator to a known BCrypt hash and removes the temporary encoder.
+Branch 9 switches to `BCryptPasswordEncoder`, encodes new passwords on write, and migrates existing rows in pgAdmin’s table editor using the instructor-provided BCrypt hash of `password`. Branch 10 updates the seed SQL script to the same hash.
 
 ### GitHub Workflow
 
@@ -148,6 +148,8 @@ Add Spring Security to the classpath and configure a filter chain that permits e
 - Existing JSON endpoints continue to work.
 - Students can explain that Spring Security is present but not yet enforcing authentication.
 
+
+
 ### What to expect now
 
 Run the application and **examine** the behavior. Be ready to **explain** what you observe—not only that it “works.”
@@ -199,6 +201,8 @@ Teach Spring Security how to load application users from PostgreSQL. Do not repl
 - Disabled users are represented as disabled `UserDetails`.
 - The Lab 4 browser login workflow still uses the old controller and does **not** require `UserDetailsService` to run for a successful page login.
 
+
+
 ### What to expect now
 
 Run the application and **examine** the behavior. Be ready to **explain** what you observe.
@@ -249,6 +253,8 @@ Keep the Lab 4 Thymeleaf login page and Bootstrap styling. Do **not** use Spring
 - The controller no longer compares passwords manually.
 - Students can explain that the view is still theirs, while authentication is now Spring Security’s responsibility.
 
+
+
 ### What to expect now
 
 Run the application and **examine** the login flow. Be ready to **explain** what changed.
@@ -292,6 +298,8 @@ Configure which routes are public and which require an authenticated session.
 - Anonymous users cannot open protected pages without signing in.
 - Authenticated users can open protected non-admin pages.
 - Students can explain which matchers are public and why.
+
+
 
 ### What to expect now
 
@@ -337,6 +345,8 @@ Protect user administration so only users with the `ADMIN` role can access it.
 - A `USER` account receives 403 Forbidden (or the course-standard access-denied behavior) when requesting `/admin/users`.
 - Students can explain that Lab 4’s open admin URL is now closed by the filter chain.
 
+
+
 ### What to expect now
 
 Run the application and **examine** role-based access. Be ready to **explain** authentication versus authorization.
@@ -380,6 +390,8 @@ Complete the session lifecycle in the browser UI.
 - The navbar reflects authenticated versus anonymous state.
 - Direct visits to admin URLs remain blocked for non-admin users.
 
+
+
 ### What to expect now
 
 Run the application and **examine** the session lifecycle in the UI. Be ready to **explain** what logout actually does.
@@ -421,6 +433,8 @@ Use an authentication success handler to honor `passwordChangeRequired` from the
 - The seeded or flagged administrator with `passwordChangeRequired=true` lands on the change-password page after login.
 - A user with `passwordChangeRequired=false` lands on the normal success destination.
 - Students can explain that this rule runs only after successful authentication.
+
+
 
 ### What to expect now
 
@@ -466,6 +480,8 @@ Wire password changes to the authenticated principal so the signed-in user’s r
 - Another user’s password is not modified.
 - Anonymous access to change-password is blocked.
 
+
+
 ### What to expect now
 
 Run the application and **examine** whose password changes. Be ready to **explain** how the authenticated principal is used.
@@ -482,40 +498,66 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ## Branch 9: Introduce BCrypt Password Encoding
 
-Replace temporary plain-text password handling for newly written passwords.
+Replace temporary plain-text password handling with BCrypt. Switch the application encoder, encode passwords on write, and migrate existing Lab 4 plain-text rows in PostgreSQL using a known hash provided by the instructor.
 
 ### Learning Expectations
 
 - Why passwords must be stored as irreversible hashes.
 - How `PasswordEncoder` participates in authentication and password updates.
 - Why encoding on write and matching on authentication must use the same encoder.
+- How to migrate existing plain-text database rows so they match the new encoder.
 
 
+
+### Known demo hash
+
+Use this BCrypt hash. It encodes the plain password 'password':
+
+```text
+$2a$10$WR5.cGFXDVcgneDGVNIls.S93MMoy4/SFJccInWPqYDFiixspzKHq
+```
+
+Do not invent a different hash for the seeded/admin migration in this branch. Using the shared value keeps everyone’s database and login checks aligned.
 
 ### Required Work
 
 - Replace `NoOpPasswordEncoder` with `BCryptPasswordEncoder`.
 - Encode passwords when registering new users.
 - Encode passwords when changing passwords.
-- Do not quietly break all existing plain-text users without a plan; document that existing plain-text rows will be repaired in Branch 10, or provide a controlled migration path approved by the instructor.
+- Migrate existing plain-text users in PostgreSQL using **pgAdmin’s table editor** (not a migration script):
+  1. In pgAdmin, open the `users` table and view/edit the data (Browse/Edit Data, or equivalent).
+  2. For the `admin` row (and any other plain-text accounts you need for demo), replace the plain-text `password` value with:
+
+```text
+$2a$10$WR5.cGFXDVcgneDGVNIls.S93MMoy4/SFJccInWPqYDFiixspzKHq
+```
+
+1. Set `password_change_required` as needed for your test path (for example `TRUE` to force a change on next login).
+2. Save the row changes in pgAdmin, then re-open the table and confirm the password column shows the BCrypt value (not plain text).
+
 - Update service tests to expect encoded passwords where appropriate.
 
 
 
 ### Checkpoint
 
+- `SecurityConfig` uses `BCryptPasswordEncoder` (no NoOp).
 - A newly registered user’s PostgreSQL password value is a BCrypt hash, not plain text.
 - That new user can log in successfully.
 - Password change stores a BCrypt hash.
+- Existing admin (or migrated users) can sign in with password `password` after the pgAdmin table edit.
 - Students can explain why BCrypt hashes should never be displayed in administration pages.
+
+
 
 ### What to expect now
 
 Run the application and **examine** stored passwords. Be ready to **explain** encoding versus authentication.
 
-- Register a new user and inspect the `password` column in PostgreSQL—expect a BCrypt hash, not plain text.
-- Log in as that new user and explain how the same `PasswordEncoder` is used on write and on match.
-- Note what happens (or will happen) for older plain-text rows, and explain why Branch 10 must finish the migration story.
+- After editing the `users` table in pgAdmin, confirm the admin row stores the provided BCrypt hash and the password-change flag is set as you intended.
+- Sign in as `admin` with password `password` and explain why that works only after both the encoder bean and the database value use BCrypt.
+- Register a new user and inspect the `password` column—expect a BCrypt hash (it will not match the instructor hash exactly; each encode produces a different salt).
+- Explain why plain-text Lab 4 rows would fail login once NoOp is removed if you skip the pgAdmin table edit.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
@@ -525,7 +567,7 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ## Branch 10: Update Seed Data and Complete Encoding Migration
 
-Finish the password-encoding story for the known administrator and any required seed users.
+Keep the source-tree SQL seed script aligned with BCrypt so a fresh database matches the encoder from Branch 9.
 
 ### Learning Expectations
 
@@ -537,28 +579,36 @@ Finish the password-encoding story for the known administrator and any required 
 
 ### Required Work
 
-- Update `users.sql` (or the course-standard seed script) so the administrator password is a BCrypt hash of a documented password.
-- Ensure the seeded admin can log in with that documented password.
-- Remove remaining temporary NoOp usage.
-- Update README with the documented demo credentials for local development. Do not commit real personal or production secrets.
+- Update `users.sql` (or the course-standard seed script) so the administrator password is the known BCrypt hash of `password`:
+
+```text
+$2a$10$WR5.cGFXDVcgneDGVNIls.S93MMoy4/SFJccInWPqYDFiixspzKHq
+```
+
+- Set `password_change_required` in the seed as appropriate for your demo (typically `TRUE` for the temporary admin).
+- Ensure a database rebuilt from the script can log in with username `admin` and password `password`.
+- Confirm no remaining temporary NoOp usage in the application.
+- Document local demo credentials (`admin` / `password`) in the README without committing unrelated secrets.
 - Verify disabled-user and role behavior still work with hashed passwords.
 
 
 
 ### Checkpoint
 
-- Seed script contains a BCrypt hash, not `password` in plain text.
-- Seeded admin login succeeds.
+- Seed script contains the provided BCrypt hash, not plain-text `password`.
+- Seeded admin login succeeds with password `password`.
 - Registration and password change continue to store hashes.
 - README documents local demo credentials without exposing unrelated secrets.
+
+
 
 ### What to expect now
 
 Run the application and **examine** seed data against the encoder. Be ready to **explain** consistency between SQL and code.
 
-- Confirm the seed script stores a BCrypt hash and that the documented admin password signs in successfully.
+- Confirm the seed script stores the instructor-provided BCrypt hash and that `admin` / `password` signs in successfully on a fresh or re-seeded database.
 - Re-check registration/password-change still write hashes.
-- Explain why seed credentials must match the application’s `PasswordEncoder`, and why real secrets must not be committed.
+- Explain why the seed value must be a BCrypt hash of the documented password, and why real production secrets must not be committed.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
@@ -594,6 +644,8 @@ Close privilege-escalation gaps in the registration workflow.
 - A crafted request cannot create an `ADMIN` through the public registration form.
 - Duplicate usernames are still rejected.
 - The new user can log in and cannot open `/admin/users`.
+
+
 
 ### What to expect now
 
@@ -646,6 +698,8 @@ Apply the Role Authorization Policy to the REST API and Swagger, then prove the 
 - After signing in as `ADMIN`, Swagger write operations and `/admin/**` succeed.
 - Security tests pass locally with Maven.
 - Students can explain the full Role Authorization Policy matrix.
+
+
 
 ### What to expect now
 
