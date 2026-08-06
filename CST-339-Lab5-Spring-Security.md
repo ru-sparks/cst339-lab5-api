@@ -438,20 +438,20 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ## Branch 8: Secure Change Password for the Authenticated User
 
-Ensure password changes update the signed-in user, not an arbitrary or “first” database row.
+Wire password changes to the authenticated principal so the signed-in user’s row is updated and `passwordChangeRequired` is cleared.
 
 ### Learning Expectations
 
 - How to identify the current user through `Principal` or the SecurityContext.
-- Why Lab 4-style “find first user” password updates are unacceptable.
+- Why a password-change operation must target the authenticated account once Spring Security owns the session.
 - Why `/change-password` must require authentication.
 
 
 
 ### Required Work
 
-- Require authentication for `/change-password`.
-- Update `UserService` so password changes are performed by username for the authenticated user.
+- Require authentication for `/change-password` (already true if Branch 4’s `anyRequest().authenticated()` covers it; confirm it stays that way).
+- Update `UserService` so password changes are performed by username for the authenticated user (for example `changePassword(String username, String newPassword)`).
 - Update the change-password controller to pass `Principal.getName()` (or equivalent) into the service.
 - Clear `passwordChangeRequired` after a successful change.
 - Redirect to login with a success message after password change, or follow the course-standard post-change flow.
@@ -472,7 +472,7 @@ Run the application and **examine** whose password changes. Be ready to **explai
 
 - Sign in as user A, change the password, and verify only A’s row changed in PostgreSQL.
 - Confirm `passwordChangeRequired` is cleared for A and that anonymous access to `/change-password` is blocked.
-- Explain why updating “the first user in the table” would be incorrect once real authentication exists.
+- Explain how `Principal` (or the SecurityContext) identifies which account to update after Branch 7’s forced redirect.
 
 Commit and push the branch. Open a pull request, review the change, and merge it before beginning the next branch.
 
@@ -825,6 +825,6 @@ Students should be prepared to diagnose:
 1. Login failures caused by introducing BCrypt before migrating existing passwords.
 2. `403` errors caused by using `hasRole("ADMIN")` while authorities are granted as `ADMIN` (use `hasAuthority("ADMIN")` instead).
 3. Navbar `sec:authorize` expressions that do nothing because the Security dialect is missing.
-4. Change-password bugs that update the wrong database row.
+4. Change-password flows that do not use the authenticated principal (wrong account updated).
 5. A secure browser UI with wide-open mutating API endpoints.
 
