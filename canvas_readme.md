@@ -86,11 +86,13 @@ When writing shared security wording, prefer `/api/**` and “a representative A
 11. Harden registration (no self-ADMIN)
 12. API method rules + Swagger auth + security tests
 
-### Lab 5 implementation status (as of Branch 4 in progress)
+### Lab 5 implementation status (as of Branch 7 in progress)
 
-- Branches 1–3 merged to `main`.
-- Branch 4: `feature/lab5-pr04-protect-pages` — public matchers vs `authenticated()`; API/Swagger still permitAll until Branch 12; `/admin/**` any authenticated user until Branch 5.
-- Next after merge: Branch 5 (`hasAuthority("ADMIN")` for `/admin/**`).
+- Branches 1–6 merged to `main` (5–6 combined in PR #6).
+- Branch 7: `feature/lab5-pr07-forced-password-change` — success handler redirects to `/change-password` when `passwordChangeRequired` is true.
+- Next: Branch 8 (change password by authenticated Principal).
+
+**Instructor note — change-password “first user” bug:** Some instructor trees (including this repo historically) updated passwords via `findAll().findFirst()`. **Students may not have that bug.** Fix Principal-based updates in code when doing Branch 8, but **do not enshrine that bug in the student Lab 5 assignment** as a Lab 4 defect they must discover. Frame Branch 8 as wiring change-password to the authenticated principal.
 
 ### Key paths
 
@@ -107,26 +109,19 @@ Lab 6 should be a **separate fork/repo** (correct the missing-fork situation). W
 
 ### Expected Lab 6 themes
 
-- API **paging**
-- **Filtering**
-- **Multiple table joins** (and related query/DTO shaping)
+Lab 6 themes on the Album-only fork: paging, filtering, multi-table joins. Milestone work beyond M4 stays on the full-entity line (user stories, group branches), not by bloating the Lab 6 tutorial repo.
 
-### Track split for Lab 6
+**Lab 6 modeling note:** expect **new repositories and entities** as needed for joins/queries (e.g. related tables behind Album paging/filtering), but **probably not new entity feature packages** (no full CRUD feature slices for every related domain). Prefer supporting persistence/query types used by Album endpoints over cloning the milestone’s multi-feature layout.
 
-| Track | Entity scope | How it’s assigned |
-| --- | --- | --- |
-| Tutorial | Paging / filtering / joins on **Albums** (album-related joins) | Tutorial lab writeup |
-| Milestone | Same patterns across **all** entities that already have CRUD | **User stories**, group work, **branch per user story** |
+Copy or re-add this `canvas_readme.md` into each fork so the agent can catch up in the new workspace.
 
-Lab 5 security should already protect `/api/**` by method + role before Lab 6 enrichment. Assume Lab 5 authz unless the new fork’s starter says otherwise.
+### Catch-up checklist when opening either fork
 
-### Catch-up checklist when opening the Lab 6 fork
-
-1. Confirm the clone is **tutorial** (Album-focused) or **milestone** (all entities + user stories).
-2. If milestone: expect **group** collaboration and **one Git branch per user story** merging via PRs.
-3. Confirm Lab 5 security is present: `hasAuthority`, USER GET vs ADMIN writes, Swagger authenticated.
-4. Do **not** rewrite the student README for the other track.
-5. Re-read this file (and Lab 5 security guide if carried forward) before implementing.
+1. Identify which fork: **Milestone 4** (all entities) vs **Lab 6** (Album-only after deletions).
+2. Confirm Lab 5 security completed on the parent before the fork (form login, roles, password change, encoding, API matrix as designed).
+3. Lab 6: do not reintroduce deleted non-Album features unless the instructor expands scope.
+4. Milestone: expect user stories + **branch per story** + group PRs.
+5. Do **not** rewrite the student README for the other track.
 
 ---
 
