@@ -20,11 +20,17 @@ public class UserService {
     }
 
     /**
-     * Lab 5 Branch 9: persist a BCrypt hash of the registration password.
+     * Lab 5 Branch 9/11: persist a BCrypt hash and always store role {@code USER}
+     * for the public registration path (promotion happens only via administration).
      */
     public User registerUser(User user) {
+        user.setRole("USER");
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepository.save(user);
+    }
+
+    public boolean usernameExists(String username) {
+        return userRepository.findByUsername(username).isPresent();
     }
 
     /**

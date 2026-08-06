@@ -55,6 +55,7 @@ class UserServiceTest {
         User user = new User();
         user.setUsername("bob");
         user.setPassword("plain-password");
+        user.setRole("ADMIN");
 
         when(passwordEncoder.encode("plain-password")).thenReturn("$2a$10$encoded-plain-password");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -62,6 +63,7 @@ class UserServiceTest {
         User saved = userService.registerUser(user);
 
         assertEquals("$2a$10$encoded-plain-password", saved.getPassword());
+        assertEquals("USER", saved.getRole());
         verify(passwordEncoder).encode("plain-password");
         verify(userRepository).save(user);
     }

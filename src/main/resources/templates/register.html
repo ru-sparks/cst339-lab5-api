@@ -38,14 +38,12 @@
                                 <input type="password" class="form-control" id="password" th:field="*{password}"
                                     required />
                             </div>
-                            <!-- 
+
                             <div class="mb-3">
-                                <label for="role" class="form-label">Role</label>
-                                <select class="form-select" id="role" th:field="*{role}">
-                                    <option value="USER">User</option>
-                                    <option value="ADMIN">Admin</option>
-                                </select>
-                            </div> -->
+                                <label for="confirmPassword" class="form-label">Confirm Password</label>
+                                <input type="password" class="form-control" id="confirmPassword"
+                                    th:field="*{confirmPassword}" required />
+                            </div>
 
                             <button type="submit" class="btn btn-primary w-100">Register</button>
                         </form>
