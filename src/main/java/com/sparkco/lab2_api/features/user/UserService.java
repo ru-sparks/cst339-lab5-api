@@ -4,6 +4,9 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
+/**
+ * Application user rules for registration, lookup, administration, and password updates.
+ */
 @Service
 public class UserService {
 
@@ -17,9 +20,23 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    public User changePassword(String newPassword) {
-        User user = userRepository.findAll().stream()
-                .findFirst()
+    /**
+     * Lab 5 Branch 8: update the password for the authenticated account only.
+     *
+     * <p>Looks up the user by {@code username} (from {@code Principal.getName()}), stores the
+     * new password (still plain text until the BCrypt branches), and clears
+     * {@code passwordChangeRequired} so Branch 7's success handler no longer forces
+     * {@code /change-password} on the next login.
+     *
+     * @param username the authenticated username
+     * @param newPassword the new password value to store
+     * @return the saved user
+     */
+    public User changePassword(String username, String newPassword) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("Username is required");
+        }
+        User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         user.setPassword(newPassword);
         user.setPasswordChangeRequired(false);

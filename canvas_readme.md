@@ -86,11 +86,11 @@ When writing shared security wording, prefer `/api/**` and “a representative A
 11. Harden registration (no self-ADMIN)
 12. API method rules + Swagger auth + security tests
 
-### Lab 5 implementation status (as of Branch 7 in progress)
+### Lab 5 implementation status (as of Branch 8 in progress)
 
-- Branches 1–6 merged to `main` (5–6 combined in PR #6).
-- Branch 7: `feature/lab5-pr07-forced-password-change` — success handler redirects to `/change-password` when `passwordChangeRequired` is true.
-- Next: Branch 8 (change password by authenticated Principal).
+- Branches 1–7 merged to `main`.
+- Branch 8: `feature/lab5-pr08-secure-change-password-for-authenticated-user` — `changePassword(username, …)` via `Principal.getName()`; clears `passwordChangeRequired`.
+- Next after merge: Branch 9 (BCrypt on register/change-password).
 
 **Instructor note — change-password “first user” bug:** Some instructor trees (including this repo historically) updated passwords via `findAll().findFirst()`. **Students may not have that bug.** Fix Principal-based updates in code when doing Branch 8, but **do not enshrine that bug in the student Lab 5 assignment** as a Lab 4 defect they must discover. Frame Branch 8 as wiring change-password to the authenticated principal.
 
