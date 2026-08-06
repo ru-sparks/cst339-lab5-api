@@ -2,6 +2,7 @@ package com.sparkco.lab2_api.features.user;
 
 import java.util.List;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
@@ -11,25 +12,30 @@ import org.springframework.stereotype.Service;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
+    /**
+     * Lab 5 Branch 9: persist a BCrypt hash of the registration password.
+     */
     public User registerUser(User user) {
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepository.save(user);
     }
 
     /**
-     * Lab 5 Branch 8: update the password for the authenticated account only.
+     * Lab 5 Branch 8/9: update the password for the authenticated account only.
      *
-     * <p>Looks up the user by {@code username} (from {@code Principal.getName()}), stores the
-     * new password (still plain text until the BCrypt branches), and clears
-     * {@code passwordChangeRequired} so Branch 7's success handler no longer forces
-     * {@code /change-password} on the next login.
+     * <p>Looks up the user by {@code username} (from {@code Principal.getName()}), stores a
+     * BCrypt hash of {@code newPassword}, and clears {@code passwordChangeRequired} so
+     * Branch 7's success handler no longer forces {@code /change-password} on the next login.
      *
      * @param username the authenticated username
-     * @param newPassword the new password value to store
+     * @param newPassword the new plain-text password to hash and store
      * @return the saved user
      */
     public User changePassword(String username, String newPassword) {
@@ -38,7 +44,7 @@ public class UserService {
         }
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        user.setPassword(newPassword);
+        user.setPassword(passwordEncoder.encode(newPassword));
         user.setPasswordChangeRequired(false);
         return userRepository.save(user);
     }
