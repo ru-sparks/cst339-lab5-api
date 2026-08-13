@@ -31,3 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Lab 5 Branch 13: local datasource secrets — never commit ###
+src/main/resources/application-local.properties
+src/main/resources/application-local.yml
+

@@ -24,7 +24,8 @@ This repository contains a Spring Boot web application built around the Chinook-
 - `src/main/java` - application code, controllers, services, repositories, and domain models
 - `src/main/resources/templates` - Thymeleaf HTML templates
 - `src/main/resources/static` - static assets such as CSS and the home page
-- `src/main/resources/application.properties` - application configuration
+- `src/main/resources/application.properties` - committed application configuration (no live database passwords)
+- `src/main/resources/application-local.properties.example` - template for local datasource settings
 - `src/test/java` - test classes for the application
 
 ## Prerequisites
@@ -48,6 +49,25 @@ On Windows PowerShell:
 ```
 
 The application will start on port `8080` by default.
+
+## Database configuration
+
+Do not put live database passwords or cloud connection strings in committed files.
+
+**Application login** (Thymeleaf / Spring Security) is not the PostgreSQL server password. The seeded demo account is:
+
+- username: `admin`
+- password: `password`
+
+**Datasource credentials** come from one of these local sources (in order of typical use):
+
+1. Copy `src/main/resources/application-local.properties.example` to `src/main/resources/application-local.properties` and fill in your PostgreSQL URL, username, and password. That file is gitignored. The default Spring profile is `local`, so this file is loaded automatically.
+2. Or set environment variables:
+   - `SPRING_DATASOURCE_URL`
+   - `SPRING_DATASOURCE_USERNAME`
+   - `SPRING_DATASOURCE_PASSWORD`
+
+Committed `application.properties` only contains a local PostgreSQL example (`jdbc:postgresql://localhost:5432/chinook`).
 
 ## Main routes
 
@@ -73,4 +93,4 @@ Run the test suite with:
 
 ## Notes
 
-The current configuration points to a PostgreSQL database defined in `src/main/resources/application.properties`. If you want to use a different database, update that file with your own connection settings.
+If the application cannot connect to PostgreSQL, confirm `application-local.properties` exists (or the `SPRING_DATASOURCE_*` environment variables are set). Do not commit that local file.

@@ -14,11 +14,20 @@ The course conceptually has two tracks:
 | **Tutorial lab track** | Often **Album-only** CRUD (narrower API surface) | Step-by-step lab writeups / tutorials |
 | **Milestone track** | CRUD across Chinook-style entities | **User stories**, no tutorial narrative |
 
-**This repo is Milestone-track code only because a separate fork was not created** when Lab 5 was started from Lab 4—not because this tree is meant to serve both tracks. Treat it as milestone/group codebase. Do not assume tutorial students clone this full-entity tree.
+**This Lab 5 repo is the full-entity + Spring Security parent.** It was not split during Labs 4–5, so this tree currently has every Chinook-style feature package. After Lab 5 (including Branch 13) is merged, the instructor will fork it **twice**:
 
-**Do not modify the student `README.md` to explain milestone-vs-tutorial scope** — that confuses students if README text is reused on the tutorial track.
+| Fork | Keep | Why |
+| --- | --- | --- |
+| **Milestone 3** | All entity endpoints | **Lab 5 completes Milestone 3.** Groups keep the full API surface. |
+| **Lab 6** | **Album only** | Labs should not ship every entity endpoint. Delete non-Album feature packages/controllers after the fork. |
 
-When writing shared security wording, prefer `/api/**` and “a representative API resource” so the same policy can apply on an Album-only tutorial fork later.
+**Next session:** Milestone 3 workspace (full entity endpoints). Do not strip to Album there — that is Lab 6 after its own fork.
+
+Do not assume Lab 6 students clone this full-entity tree.
+
+**Do not modify the student `README.md` to explain milestone-vs-lab scope** — that confuses students if README text is reused on the other track.
+
+When writing shared security wording, prefer `/api/**` and “a representative API resource” so the same policy applies on both the Milestone 3 fork and the Album-only Lab 6 fork.
 
 ### Milestone / group workflow (planned pattern)
 
@@ -33,7 +42,7 @@ When writing shared security wording, prefer `/api/**` and “a representative A
 
 ### Source of truth for students
 
-- `CST-339-Lab5-Spring-Security.md` — full 12-branch lab guide.
+- `CST-339-Lab5-Spring-Security.md` — full 13-branch lab guide.
 - Ignore / do not regenerate PDF from the guide unless the instructor asks (`CST-339-Lab5-Spring-Security.pdf` was removed as unused).
 
 ### Starter baseline
@@ -68,10 +77,11 @@ When writing shared security wording, prefer `/api/**` and “a representative A
 - Branch 1: add Security + open `permitAll` filter chain (otherwise Boot shows default login + generated password). CSRF disabled temporarily so Lab 4 forms without tokens still POST.
 - BCrypt starts at **Branch 9**; seed hash migration **Branch 10**. Introducing BCrypt earlier breaks Lab 4 plaintext passwords.
 - Self-registration always assigns **`USER`** (Branch 11).
+- Datasource secrets stay out of Git (Branch 13): env vars or uncommitted `application-local.properties`.
 - Git workflow: each branch → commit → push → PR → **merge to main** → checkout main → pull → next branch.
 - Instructor is added as GitHub collaborator; grade by ordered PR history.
 
-### Branch map (12 PRs)
+### Branch map (13 PRs)
 
 1. Open Security filter chain (`permitAll`)
 2. DB `UserDetailsService` (authorities = `USER`/`ADMIN`)
@@ -85,6 +95,7 @@ When writing shared security wording, prefer `/api/**` and “a representative A
 10. Seed hashed admin + remove NoOp
 11. Harden registration (no self-ADMIN)
 12. API method rules + Swagger auth + security tests
+13. Externalize datasource secrets (env vars or uncommitted local profile)
 
 ### Lab 5 implementation status (as of Branch 8 in progress)
 
@@ -103,24 +114,30 @@ When writing shared security wording, prefer `/api/**` and “a representative A
 
 ---
 
-## Lab 6 — Planned (future fork)
+## Forks after Lab 5 (Milestone 3 + Lab 6)
 
-Lab 6 should be a **separate fork/repo** (correct the missing-fork situation). When that workspace opens, copy or re-add this file so the agent can catch up.
+Fork **this** completed Lab 5 repo twice. Copy or re-add this `canvas_readme.md` into each fork so the agent can catch up.
 
-### Expected Lab 6 themes
+### Milestone 3 fork
 
-Lab 6 themes on the Album-only fork: paging, filtering, multi-table joins. Milestone work beyond M4 stays on the full-entity line (user stories, group branches), not by bloating the Lab 6 tutorial repo.
+- **Lab 5 completes Milestone 3.** Keep all entity endpoints (artists, albums, tracks, customers, invoices, etc.).
+- Delivery stays **user stories + group work**, one branch per story, grade from PR history.
+- Do not strip the API down to Album.
 
-**Lab 6 modeling note:** expect **new repositories and entities** as needed for joins/queries (e.g. related tables behind Album paging/filtering), but **probably not new entity feature packages** (no full CRUD feature slices for every related domain). Prefer supporting persistence/query types used by Album endpoints over cloning the milestone’s multi-feature layout.
+### Lab 6 fork
 
-Copy or re-add this `canvas_readme.md` into each fork so the agent can catch up in the new workspace.
+- Labs should **not** have all entity endpoints.
+- After the fork, **delete every entity feature except Album** (controllers, services, repositories, DTOs, mappers, tests for artist, track, customer, invoice, playlist, genre, media type, employee, etc.).
+- Keep Spring Security, user/Thymeleaf admin, and `/api/albums` as the representative REST surface.
+- Lab 6 themes: paging, filtering, multi-table joins against Album.
+- New repositories/entities may be added **for joins/queries** behind Album endpoints, but **not** full CRUD feature packages for every related domain.
 
 ### Catch-up checklist when opening either fork
 
-1. Identify which fork: **Milestone 4** (all entities) vs **Lab 6** (Album-only after deletions).
-2. Confirm Lab 5 security completed on the parent before the fork (form login, roles, password change, encoding, API matrix as designed).
-3. Lab 6: do not reintroduce deleted non-Album features unless the instructor expands scope.
-4. Milestone: expect user stories + **branch per story** + group PRs.
+1. Identify which fork: **Milestone 3** (all entities; Lab 5 completed this milestone) vs **Lab 6** (Album-only after deletions).
+2. Confirm Lab 5 security is complete on the parent before the fork (form login, roles, password change, encoding, API matrix, secrets).
+3. Lab 6: delete non-Album entity endpoints; do not reintroduce them unless the instructor expands scope.
+4. Milestone 3: expect user stories + **branch per story** + group PRs; keep the full entity surface.
 5. Do **not** rewrite the student README for the other track.
 
 ---
@@ -139,4 +156,4 @@ Copy or re-add this `canvas_readme.md` into each fork so the agent can catch up 
 ## Repo remotes (Lab 5)
 
 - Origin example: `https://github.com/ru-sparks/cst339-lab5-api.git`
-- Update this section if Lab 6 fork URL differs.
+- After Lab 5: fork twice — **Milestone 3** (full entities) and **Lab 6** (Album-only). Update this section with those remote URLs.
