@@ -29,6 +29,7 @@ This lab introduces Spring Security as the application’s authentication and au
 - Encode passwords with BCrypt and update seed data accordingly.
 - Prevent self-registration as `ADMIN`.
 - Protect the REST API so `USER` can only GET, `ADMIN` can GET/POST/PUT/DELETE, and Swagger requires an authenticated user.
+- Keep datasource credentials out of Git by using environment variables or an uncommitted local profile.
 
 
 
@@ -716,6 +717,47 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 
 
+## Branch 13: Externalize Secrets
+
+Keep database credentials and other secrets out of Git. Branch 12 secured routes; this branch secures how the application is configured.
+
+### Learning Expectations
+
+- Why committed datasource passwords are a security defect even after Spring Security is in place.
+- Difference between demo login credentials (`admin` / `password`) documented in the README and real database secrets.
+- How environment variables or an uncommitted local Spring profile supply configuration at runtime.
+- Why `.gitignore` is part of the security control, not only a convenience.
+
+### Required Work
+
+- Remove real datasource usernames, passwords, and cloud database URLs from committed `application.properties` (or equivalent committed config).
+- Load those values from environment variables and/or an `application-local.properties` (or `application-local.yml`) file that is not committed.
+- Add the local secrets file to `.gitignore` if you use that approach.
+- Leave committed config with placeholders or local-default examples only (for example `jdbc:postgresql://localhost:5432/chinook`) — never a live cloud password.
+- Update the README so a classmate can set the required variables or local file and start the application.
+- Confirm the application still starts and the Branch 12 authorization matrix still works after the move.
+
+### Checkpoint
+
+- `git grep` (or GitHub file view) of `application.properties` shows no live database password or cloud connection string.
+- `.gitignore` excludes the local secrets file if one is used.
+- README documents how to supply credentials locally.
+- Login, administration, and a representative API call still succeed with the externalized configuration.
+
+### What to expect now
+
+Run the application from a clean checkout mindset: credentials come from the environment or ignored local file, not from Git.
+
+- Show the committed properties file and explain what was removed and why.
+- Start the app with the local/env configuration and sign in as `admin`.
+- Explain why README demo users (`admin` / `password`) are not the same as the PostgreSQL server password.
+
+Commit and push the branch. Open a pull request, review the change, and merge it.
+
+---
+
+
+
 ## Verification
 
 1. Start the completed Lab 5 application with Spring Security active.
@@ -730,7 +772,8 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 10. As an `ADMIN`, show a successful API write and successful access to `/admin/**`.
 11. Show that anonymous access to Swagger is denied.
 12. Run the security-focused tests and show that they pass.
-13. In the video or written explanation, contrast Lab 4’s intentional insecurity with Lab 5’s enforced authentication and authorization.
+13. Show that datasource credentials are not committed (environment variables or an ignored local profile).
+14. In the video or written explanation, contrast Lab 4’s intentional insecurity with Lab 5’s enforced authentication and authorization.
 
 ---
 
@@ -742,7 +785,7 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 
 ### 1. GitHub Repository
 
-- All twelve feature branches, or an instructor-approved equivalent branch structure that preserves the same incremental history.
+- All thirteen feature branches, or an instructor-approved equivalent branch structure that preserves the same incremental history.
 - Pull requests and merge history in order.
 - Meaningful commit messages.
 - Instructor added as a collaborator before Branch 1.
@@ -760,6 +803,7 @@ Commit and push the branch. Open a pull request, review the change, and merge it
 - Forced password-change path.
 - BCrypt hash visible in PostgreSQL for a registered or updated user.
 - Swagger requires login; `USER` can GET via API/Swagger but writes fail; `ADMIN` can write.
+- Datasource credentials are supplied locally (environment or ignored profile), not committed in Git.
 - An explicit explanation of what Lab 4 left insecure and what Lab 5 now enforces.
 
 
@@ -787,10 +831,6 @@ Re-enable CSRF protection for Thymeleaf form posts and add CSRF hidden fields to
 ### Stretch B: Method Security
 
 Add `@EnableMethodSecurity` and protect selected service methods with `@PreAuthorize`.
-
-### Stretch C: Externalize Secrets
-
-Move datasource credentials to environment variables or `application-local.properties` that is not committed.
 
 ---
 
@@ -881,4 +921,5 @@ Students should be prepared to diagnose:
 3. Navbar `sec:authorize` expressions that do nothing because the Security dialect is missing.
 4. Change-password flows that do not use the authenticated principal (wrong account updated).
 5. A secure browser UI with wide-open mutating API endpoints.
+6. Database passwords or cloud connection strings committed in `application.properties`.
 
