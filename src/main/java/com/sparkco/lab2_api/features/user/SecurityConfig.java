@@ -4,6 +4,7 @@ import java.io.IOException;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.Authentication;
@@ -32,7 +33,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * <p>
  * <b>Branch 4:</b> public matchers versus {@code authenticated()} for
  * everything else.
- * Admin-only rules and API/Swagger hardening come in later branches.
+ * <p>
+ * <b>Branch 12:</b> API method rules and authenticated Swagger.
  */
 @Configuration
 @EnableWebSecurity
@@ -47,10 +49,11 @@ public class SecurityConfig {
     /**
      * Security filter chain.
      *
-     * <p>Anonymous users may reach public pages (home, login, register, static assets)
-     * and, temporarily, APIs/Swagger (finalized in Branch 12). {@code /admin/**} requires
-     * {@code ADMIN}. Other requests need an authenticated session. Form login success is
-     * handled by {@link #authenticationSuccessHandler()}.
+     * <p>Anonymous users may reach public pages (home, login, register, static assets).
+     * {@code GET /api/**} is allowed for {@code USER} and {@code ADMIN}. Other API methods
+     * require {@code ADMIN}. Swagger/OpenAPI require an authenticated user.
+     * {@code /admin/**} requires {@code ADMIN}. Other requests need an authenticated session.
+     * Form login success is handled by {@link #authenticationSuccessHandler()}.
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -65,14 +68,17 @@ public class SecurityConfig {
                                 "/style.css",
                                 "/index.html")
                         .permitAll()
-                        // Temporary: API + Swagger stay open until Branch 12 applies the role matrix
+                        // Branch 12: USER and ADMIN may read the API; writes are ADMIN-only
+                        .requestMatchers(HttpMethod.GET, "/api/**").hasAnyAuthority("USER", "ADMIN")
+                        .requestMatchers("/api/**").hasAuthority("ADMIN")
+                        // Branch 12: Swagger/OpenAPI require a signed-in user
                         .requestMatchers(
-                                "/api/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
+                                "/v3/api-docs",
                                 "/v3/api-docs/**",
                                 "/webjars/**")
-                        .permitAll()
+                        .authenticated()
                         // Admin pages require ADMIN authority.
                         .requestMatchers("/admin/**").hasAuthority("ADMIN")
                         // Everything else (including /change-password) needs a login
